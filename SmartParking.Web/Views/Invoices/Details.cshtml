@@ -1,0 +1,64 @@
+@model Invoice
+@{
+    ViewData["Title"] = $"Invoice {Model.InvoiceNumber}";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-5">
+                <div class="d-flex justify-content-between align-items-start mb-4">
+                    <div>
+                        <h3 class="fw-bold text-primary mb-1">Smart Parking Invoice</h3>
+                        <p class="text-muted small mb-0">COMSATS Smart Parking Reservation &amp; Billing System</p>
+                    </div>
+                    <div class="text-end">
+                        <h5 class="mb-1"><code>@Model.InvoiceNumber</code></h5>
+                        <span class="badge bg-success">PAID</span>
+                        <div class="small text-muted mt-1">@Model.IssuedAt.ToString("f")</div>
+                    </div>
+                </div>
+
+                <hr />
+
+                <div class="row mb-4 small">
+                    <div class="col-sm-6">
+                        <h6 class="fw-bold">Billed To</h6>
+                        <div>@Model.Payment?.Reservation?.Customer?.FullName</div>
+                        <div class="text-muted">@Model.Payment?.Reservation?.Customer?.Email</div>
+                        <div>Vehicle: <strong>@Model.Payment?.Session?.Vehicle?.RegistrationNumber</strong> (@Model.Payment?.Session?.Vehicle?.VehicleType)</div>
+                    </div>
+                    <div class="col-sm-6 text-sm-end">
+                        <h6 class="fw-bold">Session Details</h6>
+                        <div>Facility: @Model.Payment?.Session?.Space?.Zone?.Facility?.Name</div>
+                        <div>Space: <strong>@Model.Payment?.Session?.Space?.SpaceCode</strong></div>
+                        <div>Entry: @Model.Payment?.Session?.EntryTime.ToString("g")</div>
+                        <div>Exit: @Model.Payment?.Session?.ExitTime?.ToString("g")</div>
+                    </div>
+                </div>
+
+                <table class="table table-bordered">
+                    <thead class="table-light">
+                        <tr><th>Description</th><th class="text-end">Amount (PKR)</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Parking Charges (Actual Duration)</td><td class="text-end">@Model.Subtotal.ToString("N2")</td></tr>
+                        <tr><td>Discount Applied</td><td class="text-end text-success">- @Model.Discount.ToString("N2")</td></tr>
+                        <tr><td>Tax</td><td class="text-end">+ @Model.Tax.ToString("N2")</td></tr>
+                        <tr class="table-primary fw-bold fs-5">
+                            <td>Total Paid (@Model.Payment?.Method)</td>
+                            <td class="text-end">PKR @Model.Total.ToString("N2")</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <p class="small text-muted">Payment Reference: <code>@Model.Payment?.Reference</code></p>
+
+                <div class="d-flex gap-2 mt-4 no-print">
+                    <button onclick="window.print()" class="btn btn-primary">Print Invoice</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Back to Invoices</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,75 @@
+@model ParkingFacility
+@{
+    ViewData["Title"] = "Create Facility";
+}
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h3 class="fw-bold text-primary mb-3"><i class="bi bi-building-add me-2"></i>Create Parking Facility</h3>
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Name" class="form-label fw-semibold small"></label>
+                            <input asp-for="Name" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="City" class="form-label fw-semibold small"></label>
+                            <input asp-for="City" class="form-control" value="Abbottabad" required />
+                        </div>
+                        <div class="col-md-8">
+                            <label asp-for="Address" class="form-label fw-semibold small"></label>
+                            <input asp-for="Address" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="OperatingHours" class="form-label fw-semibold small"></label>
+                            <input asp-for="OperatingHours" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="TurnaroundMinutes" class="form-label fw-semibold small">Turnaround (Min)</label>
+                            <input asp-for="TurnaroundMinutes" type="number" min="0" max="60" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Latitude" class="form-label fw-semibold small"></label>
+                            <input asp-for="Latitude" id="latInput" step="any" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Longitude" class="form-label fw-semibold small"></label>
+                            <input asp-for="Longitude" id="lngInput" step="any" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="mt-3 mb-3">
+                        <label class="form-label small fw-semibold text-muted">Click on the map to pin the facility's exact GPS location:</label>
+                        <div id="pickerMap" class="rounded-3 border" style="height: 240px;"></div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Create Facility</button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const initLat = parseFloat(document.getElementById('latInput').value) || 34.1986;
+        const initLng = parseFloat(document.getElementById('lngInput').value) || 73.2435;
+        const pMap = L.map('pickerMap').setView([initLat, initLng], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(pMap);
+        let pin = L.marker([initLat, initLng]).addTo(pMap);
+        pMap.on('click', e => {
+            document.getElementById('latInput').value = e.latlng.lat.toFixed(6);
+            document.getElementById('lngInput').value = e.latlng.lng.toFixed(6);
+            pin.setLatLng(e.latlng);
+        });
+    </script>
+}

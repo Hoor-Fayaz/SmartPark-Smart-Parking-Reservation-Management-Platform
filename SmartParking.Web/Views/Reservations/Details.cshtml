@@ -1,0 +1,155 @@
+@model Reservation
+@{
+    ViewData["Title"] = $"Reservation {Model.BookingReference}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="fw-bold mb-0">Booking <code>@Model.BookingReference</code></h2>
+        <span class="badge bg-primary fs-6 mt-1">@Model.Status</span>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to List</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-7">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white fw-bold">Reservation Summary</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Customer</dt>
+                    <dd class="col-sm-8">@Model.Customer?.FullName (@Model.Customer?.Email)</dd>
+                    <dt class="col-sm-4">Facility</dt>
+                    <dd class="col-sm-8">@Model.Space?.Zone?.Facility?.Name</dd>
+                    <dt class="col-sm-4">Zone &amp; Space</dt>
+                    <dd class="col-sm-8">@Model.Space?.Zone?.ZoneName &mdash; <strong>@Model.Space?.SpaceCode</strong></dd>
+                    <dt class="col-sm-4">Vehicle</dt>
+                    <dd class="col-sm-8">@Model.Vehicle?.RegistrationNumber (@Model.Vehicle?.Make @Model.Vehicle?.Model &bull; @Model.Vehicle?.VehicleType)</dd>
+                    <dt class="col-sm-4">Reserved Interval</dt>
+                    <dd class="col-sm-8">@Model.StartTime.ToString("f") &ndash; @Model.EndTime.ToString("f")</dd>
+                    <dt class="col-sm-4">Estimated Amount</dt>
+                    <dd class="col-sm-8 fw-bold">PKR @Model.EstimatedAmount.ToString("N2")</dd>
+                    @if (!string.IsNullOrEmpty(Model.DiscountCode))
+                    {
+                        <dt class="col-sm-4">Discount Code</dt>
+                        <dd class="col-sm-8"><code>@Model.DiscountCode</code></dd>
+                    }
+                </dl>
+
+                @if (Model.Status == ReservationStatus.Confirmed || Model.Status == ReservationStatus.Pending)
+                {
+                    <hr />
+                    <form asp-action="Cancel" asp-route-id="@Model.ReservationId" method="post" class="d-flex gap-2" onsubmit="return confirm('Cancel this reservation?');">
+                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Optional cancellation reason..." />
+                        <button type="submit" class="btn btn-sm btn-danger">Cancel Booking</button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        @if (Model.ParkingSession != null)
+        {
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white fw-bold">Parking Session</div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Status:</strong> @Model.ParkingSession.SessionStatus</p>
+                    <p class="mb-1"><strong>Actual Entry:</strong> @Model.ParkingSession.EntryTime.ToString("f")</p>
+                    <p class="mb-0"><strong>Actual Exit:</strong> @(Model.ParkingSession.ExitTime?.ToString("f") ?? "Still parked")</p>
+                </div>
+            </div>
+        }
+
+        @if (Model.Payments.Any())
+        {
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white fw-bold">Payments &amp; Invoices</div>
+                <div class="card-body p-0">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light">
+                            <tr><th>Reference</th><th>Method</th><th>Amount</th><th>Status</th><th>Invoice</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in Model.Payments)
+                            {
+                                <tr>
+                                    <td><code>@p.Reference</code></td>
+                                    <td>@p.Method</td>
+                                    <td>PKR @p.Amount.ToString("N2")</td>
+                                    <td><span class="badge @(p.PaymentStatus == PaymentStatus.Paid ? "bg-success" : "bg-danger")">@p.PaymentStatus</span></td>
+                                    <td>
+                                        @if (p.Invoice != null)
+                                        {
+                                            <a asp-controller="Invoices" asp-action="Details" asp-route-id="@p.Invoice.InvoiceId" class="btn btn-sm btn-outline-primary">@p.Invoice.InvoiceNumber</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="col-md-5">
+        @if (Model.Status == ReservationStatus.Confirmed || Model.Status == ReservationStatus.CheckedIn)
+        {
+            <div class="card shadow-sm border-0 mb-4 qr-pass-card">
+                <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-qr-code me-2"></i>Digital QR Parking Pass</span>
+                    <button type="button" onclick="window.print()" class="btn btn-xs btn-light text-primary no-print">
+                        <i class="bi bi-printer me-1"></i>Print Pass
+                    </button>
+                </div>
+                <div class="card-body text-center p-4">
+                    <div id="qrCodeBox" class="d-inline-block p-3 bg-white rounded-3 border shadow-sm mb-3"></div>
+                    <div class="fw-bold fs-5"><code>@Model.BookingReference</code></div>
+                    <div class="small text-muted mb-2">
+                        @Model.Space?.Zone?.Facility?.Name &bull; Bay <strong>@Model.Space?.SpaceCode</strong>
+                    </div>
+                    <div class="badge bg-info-subtle text-dark px-3 py-2">
+                        <i class="bi bi-car-front-fill me-1"></i>@Model.Vehicle?.RegistrationNumber &bull; @Model.StartTime.ToString("MMM dd, HH:mm") &ndash; @Model.EndTime.ToString("HH:mm")
+                    </div>
+                    <p class="small text-muted mt-2 mb-0">Show this QR pass to the gate operator or ANPR camera for instant check-in.</p>
+                </div>
+            </div>
+        }
+
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white fw-bold">Reservation Status History</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var h in Model.StatusHistory)
+                {
+                    <li class="list-group-item small">
+                        <div class="d-flex justify-content-between">
+                            <strong>@h.OldStatus &rarr; @h.NewStatus</strong>
+                            <span class="text-muted">@h.ChangedAt.ToString("g")</span>
+                        </div>
+                        <div class="text-muted">By: @h.ChangedBy</div>
+                        @if (!string.IsNullOrEmpty(h.Notes))
+                        {
+                            <div>@h.Notes</div>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script>
+        const qrEl = document.getElementById('qrCodeBox');
+        if (qrEl) {
+            new QRCode(qrEl, {
+                text: '@Model.BookingReference',
+                width: 156,
+                height: 156,
+                colorDark: '#0b1f3a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+    </script>
+}

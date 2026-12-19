@@ -1,0 +1,55 @@
+@model IEnumerable<Reservation>
+@{
+    ViewData["Title"] = "Reservations";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0">Reservations</h2>
+    @if (User.IsInRole(AppRoles.Customer) || User.IsInRole(AppRoles.SuperAdmin))
+    {
+        <a asp-action="Search" class="btn btn-primary">+ New Reservation</a>
+    }
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Reference</th>
+                    <th>Customer</th>
+                    <th>Facility &amp; Space</th>
+                    <th>Vehicle</th>
+                    <th>Time Slot</th>
+                    <th>Est. Fee</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    var badgeClass = r.Status switch
+                    {
+                        ReservationStatus.Confirmed => "bg-primary",
+                        ReservationStatus.CheckedIn => "bg-warning text-dark",
+                        ReservationStatus.Completed => "bg-success",
+                        ReservationStatus.Cancelled => "bg-secondary",
+                        ReservationStatus.Expired => "bg-danger",
+                        _ => "bg-info"
+                    };
+                    <tr>
+                        <td><code>@r.BookingReference</code></td>
+                        <td>@r.Customer?.FullName</td>
+                        <td>@r.Space?.Zone?.Facility?.Name <br /><small class="text-muted">Space @r.Space?.SpaceCode</small></td>
+                        <td>@r.Vehicle?.RegistrationNumber (@r.Vehicle?.VehicleType)</td>
+                        <td class="small">@r.StartTime.ToString("MMM dd, HH:mm") &ndash; @r.EndTime.ToString("MMM dd, HH:mm")</td>
+                        <td>PKR @r.EstimatedAmount.ToString("N2")</td>
+                        <td><span class="badge @badgeClass">@r.Status</span></td>
+                        <td><a asp-action="Details" asp-route-id="@r.ReservationId" class="btn btn-sm btn-outline-primary">Details</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

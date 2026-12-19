@@ -1,0 +1,34 @@
+@model IEnumerable<ParkingFacility>
+@{
+    ViewData["Title"] = "Parking Facilities";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0">Parking Facilities</h2>
+    <a asp-action="Create" class="btn btn-primary">+ New Facility</a>
+</div>
+
+<div class="row g-4">
+    @foreach (var f in Model)
+    {
+        var spaceCount = f.Zones.SelectMany(z => z.Spaces).Count();
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <h5 class="fw-bold text-primary mb-1">@f.Name</h5>
+                        <span class="badge @(f.IsActive ? "bg-success" : "bg-secondary")">@(f.IsActive ? "Active" : "Inactive")</span>
+                    </div>
+                    <p class="small text-muted mb-2">@f.Address, @f.City</p>
+                    <p class="small mb-3">Hours: <strong>@f.OperatingHours</strong> &bull; Turnaround: <strong>@f.TurnaroundMinutes min</strong></p>
+                    <div class="d-flex gap-3 small mb-3">
+                        <span><strong>@f.Zones.Count</strong> Zones</span>
+                        <span><strong>@spaceCount</strong> Spaces</span>
+                        <span><strong>@f.PricingRules.Count</strong> Pricing Rules</span>
+                    </div>
+                    <a asp-action="Details" asp-route-id="@f.FacilityId" class="btn btn-sm btn-primary">Manage Zones, Spaces &amp; Pricing</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>

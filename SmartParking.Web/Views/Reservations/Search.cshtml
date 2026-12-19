@@ -1,0 +1,152 @@
+@model ReservationSearchViewModel
+@{
+    ViewData["Title"] = "Search & Reserve Parking";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold mb-0"><i class="bi bi-calendar2-check text-primary me-2"></i>Search Availability &amp; Reserve</h2>
+        <p class="text-muted small mb-0">Half-open interval validation guarantees conflict-free parking slots.</p>
+    </div>
+    <a asp-controller="Map" asp-action="Index" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-geo-alt-fill me-1"></i>Pick Facility on Live Map
+    </a>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+        <form asp-action="Search" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label asp-for="FacilityId" class="form-label fw-semibold small"></label>
+                    <select asp-for="FacilityId" class="form-select">
+                        @foreach (var f in Model.Facilities)
+                        {
+                            <option value="@f.FacilityId">@f.Name (@f.City)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="VehicleId" class="form-label fw-semibold small"></label>
+                    @if (!Model.UserVehicles.Any())
+                    {
+                        <div class="alert alert-warning py-2 mb-0 small">
+                            No vehicles found. <a asp-controller="Vehicles" asp-action="Create">Register a vehicle first</a>.
+                        </div>
+                    }
+                    else
+                    {
+                        <select asp-for="VehicleId" class="form-select">
+                            @foreach (var v in Model.UserVehicles)
+                            {
+                                <option value="@v.VehicleId">@v.RegistrationNumber (@v.VehicleType - @v.Make @v.Model)</option>
+                            }
+                        </select>
+                    }
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="DiscountCode" class="form-label fw-semibold small"></label>
+                    <input asp-for="DiscountCode" class="form-control" placeholder="e.g. STUDENT15 or FLAT50" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="StartTime" class="form-label fw-semibold small"></label>
+                    <input asp-for="StartTime" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="EndTime" class="form-label fw-semibold small"></label>
+                    <input asp-for="EndTime" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                        <i class="bi bi-search me-1"></i>Check Availability
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.HasSearched)
+{
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-bold"><i class="bi bi-grid-3x3-gap-fill text-success me-2"></i>Available Compatible Bays (@Model.AvailableSpaces.Count found)</span>
+            @if (Model.EstimatedTotal.HasValue)
+            {
+                <span class="badge bg-success fs-6 px-3 py-2 rounded-pill">Estimated Total: PKR @Model.EstimatedTotal.Value.ToString("N2")</span>
+            }
+        </div>
+        <div class="card-body p-4">
+            @if (!Model.AvailableSpaces.Any())
+            {
+                <div class="alert alert-warning mb-0">
+                    No compatible parking spaces are available for the selected interval. Try a different time slot or facility.
+                </div>
+            }
+            else
+            {
+                @if (!string.IsNullOrEmpty(Model.PricingBreakdown))
+                {
+                    <div class="alert alert-light border small mb-4">
+                        <i class="bi bi-info-circle text-primary me-1"></i><strong>Pricing Breakdown:</strong> @Model.PricingBreakdown
+                    </div>
+                }
+
+                <form asp-action="Book" method="post">
+                    <input type="hidden" asp-for="FacilityId" />
+                    <input type="hidden" asp-for="VehicleId" />
+                    <input type="hidden" asp-for="StartTime" asp-format="{0:yyyy-MM-ddTHH:mm}" />
+                    <input type="hidden" asp-for="EndTime" asp-format="{0:yyyy-MM-ddTHH:mm}" />
+                    <input type="hidden" asp-for="DiscountCode" />
+                    <input type="hidden" asp-for="PreferredSpaceId" id="preferredSpaceInput" value="@Model.AvailableSpaces.First().SpaceId" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Allocation Strategy</label>
+                        <div class="d-flex gap-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="AllocationMode" id="modeAuto" value="@AllocationMode.Automatic" checked onchange="onModeChange()" />
+                                <label class="form-check-label fw-semibold" for="modeAuto">Automatic Best Space</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="AllocationMode" id="modeManual" value="@AllocationMode.Manual" onchange="onModeChange()" />
+                                <label class="form-check-label fw-semibold" for="modeManual">Manual Bay Selection (Click a Bay Below)</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mb-4" id="bayGrid">
+                        @foreach (var sp in Model.AvailableSpaces)
+                        {
+                            <div class="space-tile" data-space-id="@sp.SpaceId" onclick="selectBay(this, @sp.SpaceId)">
+                                <div class="text-success small mb-1"><i class="bi bi-p-circle-fill"></i> Available</div>
+                                <strong class="text-dark fs-6 d-block">@sp.SpaceCode</strong>
+                                <div class="text-muted" style="font-size: 0.72rem;">@sp.Zone?.ZoneName</div>
+                            </div>
+                        }
+                    </div>
+
+                    <button type="submit" class="btn btn-success btn-lg px-4 fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i>Confirm Reservation
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        function selectBay(tile, spaceId) {
+            document.getElementById('modeManual').checked = true;
+            document.getElementById('preferredSpaceInput').value = spaceId;
+            document.querySelectorAll('#bayGrid .space-tile').forEach(el => el.classList.remove('selected'));
+            tile.classList.add('selected');
+        }
+        function onModeChange() {
+            if (document.getElementById('modeAuto').checked) {
+                document.querySelectorAll('#bayGrid .space-tile').forEach(el => el.classList.remove('selected'));
+            }
+        }
+    </script>
+}

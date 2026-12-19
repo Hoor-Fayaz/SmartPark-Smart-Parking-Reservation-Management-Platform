@@ -1,0 +1,202 @@
+@{
+    ViewData["Title"] = "Live Parking Map";
+}
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2 mb-1">
+            <span class="pulse-dot me-1"></span> Live Availability Map
+        </span>
+        <h2 class="fw-bold mb-0">Find &amp; Explore Parking Facilities</h2>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-primary btn-sm" onclick="locateUser()">
+            <i class="bi bi-geo-alt-fill me-1"></i>Near Me
+        </button>
+        <a asp-controller="Reservations" asp-action="Search" class="btn btn-primary btn-sm">
+            <i class="bi bi-calendar-check me-1"></i>Reserve by Time Slot
+        </a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Left Sidebar: Search & Facility Cards -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body p-3">
+                <div class="input-group input-group-sm mb-2">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" id="mapSearchInput" class="form-control" placeholder="Search facility name, road, city..." oninput="loadFacilities()" />
+                </div>
+                <div class="d-flex gap-1 flex-wrap" id="vehicleFilterGroup">
+                    <button type="button" class="btn btn-xs btn-primary active" data-type="" onclick="setVehicleFilter(this, '')">All</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary" data-type="Car" onclick="setVehicleFilter(this, 'Car')">Car</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary" data-type="SUV" onclick="setVehicleFilter(this, 'SUV')">SUV</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary" data-type="Motorcycle" onclick="setVehicleFilter(this, 'Motorcycle')">Bike</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary" data-type="EV" onclick="setVehicleFilter(this, 'EV')">EV</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary" data-type="Van" onclick="setVehicleFilter(this, 'Van')">Van</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="facilityCardsContainer" class="d-flex flex-column gap-2" style="max-height: 520px; overflow-y: auto;">
+            <div class="text-center text-muted py-4">Loading facilities...</div>
+        </div>
+    </div>
+
+    <!-- Right: Interactive Leaflet Map -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm overflow-hidden">
+            <div id="parkingMap" style="height: 600px; width: 100%;"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('parkingMap').setView([34.1945, 73.2400], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        let markersLayer = L.layerGroup().addTo(map);
+        let userMarker = null;
+        let userCoords = null;
+        let selectedVehicleType = '';
+        let markerById = {};
+
+        function setVehicleFilter(btn, type) {
+            selectedVehicleType = type;
+            document.querySelectorAll('#vehicleFilterGroup button').forEach(b => {
+                b.classList.remove('btn-primary', 'active');
+                b.classList.add('btn-outline-secondary');
+            });
+            btn.classList.remove('btn-outline-secondary');
+            btn.classList.add('btn-primary', 'active');
+            loadFacilities();
+        }
+
+        function haversineKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function createPinIcon(available, total) {
+            const ratio = total > 0 ? available / total : 0;
+            const color = available === 0 ? '#dc3545' : ratio < 0.35 ? '#f59e0b' : '#10b981';
+            return L.divIcon({
+                className: 'custom-map-pin',
+                html: `<div style="background:${color};color:#fff;font-weight:700;font-size:12px;padding:6px 10px;border-radius:20px;box-shadow:0 4px 12px rgba(0,0,0,0.28);border:2px solid #fff;white-space:nowrap;">
+                          <i class="bi bi-p-circle-fill me-1"></i>${available} free
+                       </div>`,
+                iconSize: [78, 32],
+                iconAnchor: [39, 16]
+            });
+        }
+
+        async function loadFacilities() {
+            const q = document.getElementById('mapSearchInput').value || '';
+            const url = `/api/map/facilities?search=${encodeURIComponent(q)}&vehicleType=${encodeURIComponent(selectedVehicleType)}`;
+            const res = await fetch(url);
+            const data = await res.json();
+
+            if (userCoords) {
+                data.forEach(f => f.distanceKm = haversineKm(userCoords.lat, userCoords.lng, f.latitude, f.longitude));
+                data.sort((a, b) => a.distanceKm - b.distanceKm);
+            }
+
+            markersLayer.clearLayers();
+            markerById = {};
+            const container = document.getElementById('facilityCardsContainer');
+            container.innerHTML = '';
+
+            if (!data.length) {
+                container.innerHTML = '<div class="alert alert-light border text-center small">No parking facilities match your filter.</div>';
+                return;
+            }
+
+            const bounds = [];
+            data.forEach(f => {
+                const marker = L.marker([f.latitude, f.longitude], { icon: createPinIcon(f.availableSpaces, f.totalSpaces) }).addTo(markersLayer);
+                const popupHtml = `
+                    <div style="min-width:210px;">
+                        <h6 class="fw-bold text-primary mb-1">${f.name}</h6>
+                        <div class="small text-muted mb-2">${f.address}, ${f.city}</div>
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>Available Now:</span><strong class="text-success">${f.availableSpaces} / ${f.totalSpaces}</strong>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>Starting Rate:</span><strong>PKR ${f.startingRate}/hr</strong>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span>Hours:</span><span>${f.operatingHours}</span>
+                        </div>
+                        <a href="/Reservations/Search?facilityId=${f.facilityId}" class="btn btn-primary btn-sm w-100 text-white">Book This Facility</a>
+                    </div>`;
+                marker.bindPopup(popupHtml);
+                markerById[f.facilityId] = marker;
+                bounds.push([f.latitude, f.longitude]);
+
+                const badgeColor = f.availableSpaces === 0 ? 'bg-danger' : 'bg-success';
+                const distHtml = f.distanceKm !== undefined ? `<span class="badge bg-info-subtle text-info">${f.distanceKm.toFixed(1)} km</span>` : '';
+
+                const card = document.createElement('div');
+                card.className = 'card border-0 shadow-sm map-facility-card';
+                card.style.cursor = 'pointer';
+                card.onclick = () => focusFacility(f.facilityId, f.latitude, f.longitude);
+                card.innerHTML = `
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <h6 class="fw-bold mb-0 text-dark">${f.name}</h6>
+                                <small class="text-muted"><i class="bi bi-geo-alt me-1"></i>${f.address}</small>
+                            </div>
+                            <span class="badge ${badgeColor}">${f.availableSpaces} free</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top small">
+                            <div>
+                                <strong class="text-primary">PKR ${f.startingRate}/hr</strong> &bull; ${f.operatingHours} ${distHtml}
+                            </div>
+                            <a href="/Reservations/Search?facilityId=${f.facilityId}" class="btn btn-xs btn-primary" onclick="event.stopPropagation();">Book</a>
+                        </div>
+                    </div>`;
+                container.appendChild(card);
+            });
+
+            if (bounds.length > 0 && !userCoords) {
+                map.fitBounds(bounds, { padding: [45, 45], maxZoom: 14 });
+            }
+        }
+
+        function focusFacility(id, lat, lng) {
+            map.flyTo([lat, lng], 15, { duration: 0.7 });
+            if (markerById[id]) markerById[id].openPopup();
+        }
+
+        function locateUser() {
+            if (!navigator.geolocation) {
+                alert('Geolocation is not supported by your browser.');
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(pos => {
+                userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                if (userMarker) map.removeLayer(userMarker);
+                userMarker = L.circleMarker([userCoords.lat, userCoords.lng], {
+                    radius: 9, fillColor: '#2563eb', color: '#fff', weight: 3, fillOpacity: 0.9
+                }).addTo(map).bindPopup('You are here').openPopup();
+                map.flyTo([userCoords.lat, userCoords.lng], 13);
+                loadFacilities();
+            }, err => alert('Could not get your location: ' + err.message));
+        }
+
+        loadFacilities();
+    </script>
+}

@@ -1,0 +1,140 @@
+@model IEnumerable<ParkingFacility>
+@{
+    ViewData["Title"] = "Home";
+}
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<div class="hero-banner p-4 p-lg-5 mb-4 shadow">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="badge bg-info text-dark rounded-pill px-3 py-2 mb-3 fw-semibold">
+                <i class="bi bi-stars me-1"></i> Smart Reservations &bull; AI Video ANPR &bull; Live Map
+            </span>
+            <h1 class="display-5 fw-extrabold mb-3">Smart Parking Reservation &amp; Billing System</h1>
+            <p class="lead opacity-90 mb-4">
+                Discover nearby facilities on a live interactive map, book conflict-free time slots,
+                verify vehicles with AI video/image number-plate OCR, and generate instant invoices.
+            </p>
+            <div class="d-flex gap-2 flex-wrap">
+                <a asp-controller="Map" asp-action="Index" class="btn btn-info btn-lg text-dark fw-bold rounded-pill px-4">
+                    <i class="bi bi-geo-alt-fill me-1"></i>Explore Live Map
+                </a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-light btn-lg text-primary fw-semibold rounded-pill px-4">
+                        <i class="bi bi-speedometer2 me-1"></i>My Dashboard
+                    </a>
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Register" class="btn btn-light btn-lg text-primary fw-semibold rounded-pill px-4">Get Started</a>
+                    <a asp-controller="Account" asp-action="Login" class="btn btn-outline-light btn-lg rounded-pill px-4">Sign In</a>
+                }
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="hero-glass p-3 text-dark shadow">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold small text-primary"><i class="bi bi-map me-1"></i>Live Facilities Preview</span>
+                    <a asp-controller="Map" asp-action="Index" class="small text-decoration-none fw-semibold">Full Map &rarr;</a>
+                </div>
+                <div id="homeMiniMap" class="rounded-3 overflow-hidden border" style="height: 230px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Feature Highlights -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-primary fs-3 mb-2"><i class="bi bi-geo-alt-fill"></i></div>
+                <h6 class="fw-bold">Live Interactive Map</h6>
+                <p class="small text-muted mb-0">Search facilities by location, vehicle compatibility, and live free bays.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-success fs-3 mb-2"><i class="bi bi-calendar-check-fill"></i></div>
+                <h6 class="fw-bold">Zero-Conflict Booking</h6>
+                <p class="small text-muted mb-0">Half-open interval validation with manual bay picker or automatic allocation.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-info fs-3 mb-2"><i class="bi bi-camera-video-fill"></i></div>
+                <h6 class="fw-bold">AI Video/Image ANPR</h6>
+                <p class="small text-muted mb-0">Browser OCR reads plates from videos/photos with operator review &amp; gate simulation.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-warning fs-3 mb-2"><i class="bi bi-receipt-cutoff"></i></div>
+                <h6 class="fw-bold">Dynamic Billing &amp; Reports</h6>
+                <p class="small text-muted mb-0">Hourly rates, daily caps, discount codes, printable invoices, and Chart.js analytics.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="fw-bold mb-0">Featured Parking Facilities</h3>
+    <a asp-controller="Map" asp-action="Index" class="btn btn-sm btn-outline-primary rounded-pill">View All on Live Map</a>
+</div>
+
+<div class="row g-4 mb-4">
+    @foreach (var f in Model)
+    {
+        var totalSpaces = f.Zones.SelectMany(z => z.Spaces).Count(s => s.IsActive);
+        var carRule = f.PricingRules.FirstOrDefault(r => r.VehicleType == VehicleType.Car && r.IsActive);
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm stat-card">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <h5 class="card-title fw-bold text-primary mb-0">@f.Name</h5>
+                        <span class="badge bg-success-subtle text-success">@f.OperatingHours</span>
+                    </div>
+                    <p class="text-muted small mb-3"><i class="bi bi-geo-alt me-1"></i>@f.Address, @f.City</p>
+                    <div class="d-flex gap-3 mb-3 small text-secondary">
+                        <span><i class="bi bi-layers me-1"></i><strong>@f.Zones.Count</strong> Zone(s)</span>
+                        <span><i class="bi bi-grid-3x3-gap me-1"></i><strong>@totalSpaces</strong> Bays</span>
+                        @if (carRule != null)
+                        {
+                            <span><i class="bi bi-cash-coin me-1"></i><strong>PKR @carRule.FirstHourRate.ToString("N0")</strong>/hr</span>
+                        }
+                    </div>
+                    <div class="mt-auto d-flex gap-2">
+                        <a asp-controller="Reservations" asp-action="Search" asp-route-facilityId="@f.FacilityId" class="btn btn-sm btn-primary flex-grow-1">Book Space</a>
+                        <a asp-controller="Map" asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="bi bi-map"></i></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const miniMap = L.map('homeMiniMap', { zoomControl: false }).setView([34.1945, 73.2400], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OSM' }).addTo(miniMap);
+        fetch('/api/map/facilities').then(r => r.json()).then(list => {
+            const pts = [];
+            list.forEach(f => {
+                pts.push([f.latitude, f.longitude]);
+                L.circleMarker([f.latitude, f.longitude], {
+                    radius: 8, fillColor: f.availableSpaces > 0 ? '#10b981' : '#ef4444', color: '#fff', weight: 2, fillOpacity: 0.95
+                }).addTo(miniMap).bindPopup(`<strong>${f.name}</strong><br>${f.availableSpaces}/${f.totalSpaces} bays free`);
+            });
+            if (pts.length) miniMap.fitBounds(pts, { padding: [25, 25], maxZoom: 13 });
+        });
+    </script>
+}

@@ -1,0 +1,51 @@
+@model IEnumerable<Vehicle>
+@{
+    ViewData["Title"] = "My Vehicles";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0">My Registered Vehicles</h2>
+    <a asp-action="Create" class="btn btn-primary">+ Register Vehicle</a>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        @if (!Model.Any())
+        {
+            <div class="p-4 text-center text-muted">You have not registered any vehicles yet.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Plate Number</th>
+                            <th>Type</th>
+                            <th>Make &amp; Model</th>
+                            <th>Color</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in Model)
+                        {
+                            <tr>
+                                <td class="fw-bold"><code>@v.RegistrationNumber</code></td>
+                                <td><span class="badge bg-secondary">@v.VehicleType</span></td>
+                                <td>@v.Make @v.Model</td>
+                                <td>@(v.Color ?? "-")</td>
+                                <td class="text-end">
+                                    <a asp-action="Edit" asp-route-id="@v.VehicleId" class="btn btn-sm btn-outline-primary">Edit</a>
+                                    <form asp-action="Deactivate" asp-route-id="@v.VehicleId" method="post" class="d-inline" onsubmit="return confirm('Remove this vehicle?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

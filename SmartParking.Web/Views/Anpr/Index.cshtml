@@ -1,0 +1,556 @@
+@model SmartParking.Web.Controllers.AnprStudioViewModel
+@{
+    ViewData["Title"] = "AI ANPR Video & Gate Studio";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2 mb-1">
+            <i class="bi bi-camera-video-fill me-1"></i> AI Vision &amp; Software Gate Simulation
+        </span>
+        <h2 class="fw-bold mb-0">ANPR Video/Image Detection &amp; Gate Control Studio</h2>
+        <p class="text-muted mb-0">Upload a vehicle video, photo, or use webcam OCR (Tesseract.js) to verify plates against reservations and control the gate.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Operator" asp-action="Index" class="btn btn-outline-primary">
+            <i class="bi bi-door-open me-1"></i> Gate Check-In Desk
+        </a>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+<div class="row g-4 mb-4">
+    <!-- Left: Video / Image / Webcam ANPR Feed -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-bold"><i class="bi bi-cpu text-primary me-2"></i>Live Video / Image ANPR Feed</span>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-primary active" id="tabVideoBtn" onclick="switchSource('video')">
+                        <i class="bi bi-film me-1"></i>Video File
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" id="tabImageBtn" onclick="switchSource('image')">
+                        <i class="bi bi-image me-1"></i>Image File
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" id="tabWebcamBtn" onclick="switchSource('webcam')">
+                        <i class="bi bi-webcam me-1"></i>Webcam
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Source Controls -->
+                <div id="videoControls" class="mb-3">
+                    <label class="form-label small fw-semibold">Upload Vehicle Entry/Exit Video (MP4, WebM)</label>
+                    <input type="file" id="videoFileInput" accept="video/*" class="form-control form-control-sm" />
+                </div>
+                <div id="imageControls" class="mb-3 d-none">
+                    <label class="form-label small fw-semibold">Upload Vehicle / Number Plate Photo (JPG, PNG)</label>
+                    <input type="file" id="imageFileInput" accept="image/*" class="form-control form-control-sm" />
+                </div>
+                <div id="webcamControls" class="mb-3 d-none">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="startWebcam()">
+                        <i class="bi bi-camera-video me-1"></i>Start Camera
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="stopWebcam()">Stop Camera</button>
+                </div>
+
+                <!-- Viewport -->
+                <div class="anpr-viewport position-relative rounded-3 overflow-hidden bg-dark text-white d-flex align-items-center justify-content-center mb-3" style="min-height: 290px;">
+                    <video id="anprVideo" class="w-100 d-none" style="max-height: 320px;" controls playsinline muted></video>
+                    <img id="anprImage" class="img-fluid d-none" style="max-height: 320px;" alt="Vehicle Preview" />
+                    <canvas id="captureCanvas" class="d-none"></canvas>
+                    <div id="viewportPlaceholder" class="text-center p-4 opacity-75">
+                        <i class="bi bi-camera-reels display-4 d-block mb-2"></i>
+                        <div class="fw-semibold">Load a vehicle video or image to run real OCR detection</div>
+                        <small>Or use the Quick Simulation panel on the right to test plate matching &amp; gate rules instantly</small>
+                    </div>
+                    <div id="scanOverlay" class="anpr-scan-line d-none"></div>
+                </div>
+
+                <div class="row g-2 align-items-center mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0 fw-semibold">Facility</label>
+                        <select id="anprFacilityId" class="form-select form-select-sm">
+                            @foreach (var f in Model.Facilities)
+                            {
+                                <option value="@f.FacilityId">@f.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0 fw-semibold">Camera ID</label>
+                        <select id="anprCameraId" class="form-select form-select-sm">
+                            <option value="CAM-ENTRY-01">CAM-ENTRY-01 (Main Entry)</option>
+                            <option value="CAM-EXIT-01">CAM-EXIT-01 (Main Exit)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end gap-1 pt-3">
+                        <button type="button" class="btn btn-primary btn-sm flex-grow-1" id="btnRunOcr" onclick="captureAndDetect()">
+                            <i class="bi bi-qr-code-scan me-1"></i>Scan Frame (OCR)
+                        </button>
+                        <button type="button" class="btn btn-outline-success btn-sm d-none" id="btnAutoScan" onclick="toggleAutoScan()">
+                            <i class="bi bi-play-circle"></i> Auto
+                        </button>
+                    </div>
+                </div>
+
+                <div id="ocrProgressWrap" class="d-none mb-2">
+                    <div class="d-flex justify-content-between small text-muted mb-1">
+                        <span id="ocrStatusText">Initializing OCR engine...</span>
+                        <span id="ocrPctText">0%</span>
+                    </div>
+                    <div class="progress" style="height: 6px;">
+                        <div id="ocrProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Live Detection Result Banner -->
+                <div id="detectionResultBox" class="alert d-none mb-0"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Live Gate Barrier + Simulation + Manual Override -->
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        <!-- Animated Software Gate Status -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <span class="fw-bold"><i class="bi bi-stoplights text-primary me-2"></i>Simulated Gate Controller</span>
+                <span id="gateStatusBadge" class="badge bg-secondary">CLOSED</span>
+            </div>
+            <div class="card-body">
+                <div class="gate-stage rounded-3 p-3 bg-light border text-center mb-3">
+                    <div class="gate-housing mx-auto">
+                        <div id="gateArm" class="gate-arm"></div>
+                    </div>
+                    <div id="gateStatusDetail" class="small text-muted mt-2">Waiting for authorized ANPR verification or operator override.</div>
+                </div>
+
+                <!-- Quick Simulation / Controlled Test -->
+                <h6 class="fw-bold small text-uppercase text-muted mb-2">Controlled ANPR &amp; Gate Test</h6>
+                <div class="row g-2 mb-2">
+                    <div class="col-7">
+                        <input type="text" id="simPlateInput" class="form-control form-control-sm" list="registeredPlatesList" placeholder="Plate (e.g. ICT-2026)" value="@(Model.RegisteredPlates.FirstOrDefault() ?? "ICT-2026")" />
+                        <datalist id="registeredPlatesList">
+                            @foreach (var p in Model.RegisteredPlates)
+                            {
+                                <option value="@p"></option>
+                            }
+                        </datalist>
+                    </div>
+                    <div class="col-5">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">Conf</span>
+                            <input type="number" id="simConfidence" class="form-control" value="94" min="10" max="100" />
+                            <span class="input-group-text">%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-check form-switch small mb-2">
+                    <input class="form-check-input" type="checkbox" id="simGateFail" />
+                    <label class="form-check-label text-muted" for="simGateFail">Simulate Gate Controller Failure (tests FR-17 fallback)</label>
+                </div>
+                <button type="button" class="btn btn-dark btn-sm w-100" onclick="runSimulatedDetection()">
+                    <i class="bi bi-lightning-charge-fill me-1"></i>Simulate ANPR Detection &amp; Gate Check
+                </button>
+            </div>
+        </div>
+
+        <!-- Manual Operator Override (FR-17) -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 fw-bold">
+                <i class="bi bi-shield-exclamation text-warning me-2"></i>Manual Operator Gate Override (FR-17)
+            </div>
+            <div class="card-body">
+                <form asp-action="ManualGateOverride" method="post" class="row g-2">
+                    <div class="col-6">
+                        <select name="facilityId" class="form-select form-select-sm">
+                            @foreach (var f in Model.Facilities)
+                            {
+                                <option value="@f.FacilityId">@f.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <input type="text" name="gateId" value="GATE-ENTRY-01" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-12">
+                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Override reason (e.g. Muddy plate verified visually)" required />
+                    </div>
+                    <div class="col-12 d-grid">
+                        <button type="submit" class="btn btn-warning btn-sm fw-semibold">
+                            <i class="bi bi-unlock-fill me-1"></i>Override &amp; Open Gate
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Operator Review Queue (FR-14) -->
+@if (Model.PendingReviews.Any())
+{
+    <div class="card border-warning shadow-sm mb-4">
+        <div class="card-header bg-warning-subtle fw-bold text-dark">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>Uncertain ANPR Detections Requiring Operator Review (@Model.PendingReviews.Count)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Time</th><th>Snapshot</th><th>OCR Plate</th><th>Confidence</th><th>Notes</th><th>Operator Review &amp; Correction</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.PendingReviews)
+                    {
+                        <tr>
+                            <td class="small text-nowrap">@d.CapturedAt.ToString("HH:mm:ss")</td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(d.ImageReference))
+                                {
+                                    <img src="@d.ImageReference" alt="Capture" class="rounded border" style="height:38px;width:64px;object-fit:cover;" />
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Simulated</span>
+                                }
+                            </td>
+                            <td><code class="fw-bold">@d.DetectedPlateText</code></td>
+                            <td><span class="badge bg-warning text-dark">@((d.ConfidenceScore * 100).ToString("N0"))%</span></td>
+                            <td class="small text-muted">@d.Notes</td>
+                            <td>
+                                <form asp-action="Review" method="post" class="d-flex gap-1 align-items-center">
+                                    <input type="hidden" name="detectionId" value="@d.DetectionId" />
+                                    <input type="text" name="correctedPlateText" value="@d.DetectedPlateText" class="form-control form-control-sm" style="width:120px;" />
+                                    <button type="submit" name="approveAndOpenGate" value="true" class="btn btn-success btn-sm">Approve &amp; Open</button>
+                                    <button type="submit" name="approveAndOpenGate" value="false" class="btn btn-outline-danger btn-sm">Reject</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<!-- Recent Detections & Gate Event Logs -->
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold"><i class="bi bi-list-check text-primary me-2"></i>Recent Vehicle Detection Events</div>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Time</th><th>Camera</th><th>Plate</th><th>Conf</th><th>Status</th><th>Booking</th></tr>
+                    </thead>
+                    <tbody id="recentDetectionsBody">
+                        @if (!Model.RecentDetections.Any())
+                        {
+                            <tr><td colspan="6" class="text-center text-muted py-3">No ANPR detections recorded yet.</td></tr>
+                        }
+                        @foreach (var d in Model.RecentDetections)
+                        {
+                            var bClass = d.MatchStatus == PlateMatchStatus.Matched ? "bg-success"
+                                : d.MatchStatus == PlateMatchStatus.NeedsReview ? "bg-warning text-dark" : "bg-danger";
+                            <tr class="small">
+                                <td class="text-nowrap">@d.CapturedAt.ToString("MMM dd HH:mm:ss")</td>
+                                <td>@d.CameraId</td>
+                                <td><code>@d.DetectedPlateText</code></td>
+                                <td>@((d.ConfidenceScore * 100).ToString("N0"))%</td>
+                                <td><span class="badge @bClass">@d.MatchStatus</span></td>
+                                <td>
+                                    @if (d.Reservation != null)
+                                    {
+                                        <a asp-controller="Reservations" asp-action="Details" asp-route-id="@d.ReservationId">@d.Reservation.BookingReference</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold"><i class="bi bi-activity text-primary me-2"></i>Gate Events Audit</div>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Time</th><th>Gate</th><th>Result</th><th>Details</th></tr>
+                    </thead>
+                    <tbody id="recentGateBody">
+                        @if (!Model.RecentGateEvents.Any())
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-3">No gate events recorded yet.</td></tr>
+                        }
+                        @foreach (var g in Model.RecentGateEvents)
+                        {
+                            var gClass = g.Result == GateEventResult.Opened ? "bg-success"
+                                : g.Result == GateEventResult.Failed ? "bg-danger" : "bg-secondary";
+                            <tr class="small">
+                                <td class="text-nowrap">@g.EventTime.ToString("HH:mm:ss")</td>
+                                <td><code>@g.GateId</code></td>
+                                <td><span class="badge @gClass">@g.Result</span></td>
+                                <td class="text-muted">@g.Notes</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script>
+        let currentMode = 'video';
+        let webcamStream = null;
+        let autoScanTimer = null;
+
+        function switchSource(mode) {
+            currentMode = mode;
+            stopAutoScan();
+            ['video', 'image', 'webcam'].forEach(m => {
+                document.getElementById(m + 'Controls').classList.toggle('d-none', m !== mode);
+                document.getElementById('tab' + m.charAt(0).toUpperCase() + m.slice(1) + 'Btn').classList.toggle('active', m === mode);
+            });
+            document.getElementById('btnAutoScan').classList.toggle('d-none', mode === 'image');
+        }
+
+        document.getElementById('videoFileInput').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            stopWebcam();
+            const video = document.getElementById('anprVideo');
+            video.src = URL.createObjectURL(file);
+            video.classList.remove('d-none');
+            document.getElementById('anprImage').classList.add('d-none');
+            document.getElementById('viewportPlaceholder').classList.add('d-none');
+            document.getElementById('btnAutoScan').classList.remove('d-none');
+            video.play();
+        });
+
+        document.getElementById('imageFileInput').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            stopWebcam();
+            const img = document.getElementById('anprImage');
+            img.src = URL.createObjectURL(file);
+            img.classList.remove('d-none');
+            document.getElementById('anprVideo').classList.add('d-none');
+            document.getElementById('viewportPlaceholder').classList.add('d-none');
+        });
+
+        async function startWebcam() {
+            try {
+                webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                const video = document.getElementById('anprVideo');
+                video.srcObject = webcamStream;
+                video.classList.remove('d-none');
+                document.getElementById('anprImage').classList.add('d-none');
+                document.getElementById('viewportPlaceholder').classList.add('d-none');
+                video.play();
+            } catch (err) {
+                alert('Unable to access webcam: ' + err.message);
+            }
+        }
+
+        function stopWebcam() {
+            if (webcamStream) {
+                webcamStream.getTracks().forEach(t => t.stop());
+                webcamStream = null;
+            }
+        }
+
+        function toggleAutoScan() {
+            if (autoScanTimer) {
+                stopAutoScan();
+            } else {
+                const btn = document.getElementById('btnAutoScan');
+                btn.classList.replace('btn-outline-success', 'btn-danger');
+                btn.innerHTML = '<i class="bi bi-stop-circle"></i> Stop';
+                captureAndDetect();
+                autoScanTimer = setInterval(captureAndDetect, 4000);
+            }
+        }
+
+        function stopAutoScan() {
+            if (autoScanTimer) {
+                clearInterval(autoScanTimer);
+                autoScanTimer = null;
+                const btn = document.getElementById('btnAutoScan');
+                btn.classList.replace('btn-danger', 'btn-outline-success');
+                btn.innerHTML = '<i class="bi bi-play-circle"></i> Auto';
+            }
+        }
+
+        async function captureAndDetect() {
+            const canvas = document.getElementById('captureCanvas');
+            const ctx = canvas.getContext('2d');
+            const video = document.getElementById('anprVideo');
+            const img = document.getElementById('anprImage');
+
+            let hasMedia = false;
+            if (!video.classList.contains('d-none') && video.videoWidth > 0) {
+                canvas.width = Math.min(video.videoWidth, 960);
+                canvas.height = Math.round(canvas.width * (video.videoHeight / video.videoWidth));
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                hasMedia = true;
+            } else if (!img.classList.contains('d-none') && img.naturalWidth > 0) {
+                canvas.width = Math.min(img.naturalWidth, 960);
+                canvas.height = Math.round(canvas.width * (img.naturalHeight / img.naturalWidth));
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                hasMedia = true;
+            }
+
+            if (!hasMedia) {
+                alert('Please upload a vehicle video/image or start your webcam first (or use the Quick Simulation button on the right).');
+                stopAutoScan();
+                return;
+            }
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            const progWrap = document.getElementById('ocrProgressWrap');
+            const progBar = document.getElementById('ocrProgressBar');
+            const statusText = document.getElementById('ocrStatusText');
+            const pctText = document.getElementById('ocrPctText');
+            const scanLine = document.getElementById('scanOverlay');
+
+            progWrap.classList.remove('d-none');
+            scanLine.classList.remove('d-none');
+
+            try {
+                const result = await Tesseract.recognize(dataUrl, 'eng', {
+                    logger: m => {
+                        if (m.status) statusText.textContent = 'OCR: ' + m.status;
+                        if (typeof m.progress === 'number') {
+                            const pct = Math.round(m.progress * 100);
+                            progBar.style.width = pct + '%';
+                            pctText.textContent = pct + '%';
+                        }
+                    }
+                });
+
+                // Extract most plate-like token (letters + digits, 4-10 chars)
+                const rawText = (result.data.text || '').toUpperCase();
+                const matches = rawText.match(/[A-Z]{2,4}[-\s]?\d{2,4}/g);
+                const extractedPlate = matches && matches.length > 0
+                    ? matches[0].replace(/\s+/g, '-')
+                    : rawText.replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+
+                const confidence = Math.max(0.1, Math.min(0.99, (result.data.confidence || 50) / 100));
+                await submitDetection(extractedPlate, confidence, dataUrl);
+            } catch (err) {
+                alert('OCR failed: ' + err.message);
+            } finally {
+                scanLine.classList.add('d-none');
+                progWrap.classList.add('d-none');
+            }
+        }
+
+        async function runSimulatedDetection() {
+            const plate = document.getElementById('simPlateInput').value;
+            const conf = parseFloat(document.getElementById('simConfidence').value || '90') / 100;
+            await submitDetection(plate, conf, null);
+        }
+
+        async function submitDetection(plateText, confidenceScore, snapshotDataUrl) {
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            const payload = {
+                cameraId: document.getElementById('anprCameraId').value,
+                facilityId: parseInt(document.getElementById('anprFacilityId').value),
+                plateText: plateText,
+                confidenceScore: confidenceScore,
+                snapshotDataUrl: snapshotDataUrl,
+                autoTriggerGate: true,
+                simulateGateFailure: document.getElementById('simGateFail').checked
+            };
+
+            const res = await fetch('/Anpr/DetectFromFrame', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                alert('Error submitting detection.');
+                return;
+            }
+
+            const data = await res.json();
+            renderDetectionOutcome(data);
+        }
+
+        function renderDetectionOutcome(data) {
+            const box = document.getElementById('detectionResultBox');
+            box.classList.remove('d-none', 'alert-success', 'alert-warning', 'alert-danger');
+
+            if (data.matchStatus === 'Matched') box.classList.add('alert-success');
+            else if (data.matchStatus === 'NeedsReview') box.classList.add('alert-warning');
+            else box.classList.add('alert-danger');
+
+            let actionsHtml = '';
+            if (data.reservationId && data.reservationStatus === 'Confirmed') {
+                const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+                actionsHtml += `<form action="/Operator/CheckIn" method="post" class="d-inline me-1">
+                    <input type="hidden" name="__RequestVerificationToken" value="${token}" />
+                    <input type="hidden" name="reservationId" value="${data.reservationId}" />
+                    <button type="submit" class="btn btn-sm btn-success">1-Click Check In</button>
+                </form>`;
+            }
+            if (data.reservationId) {
+                actionsHtml += `<a href="/Reservations/Details/${data.reservationId}" class="btn btn-sm btn-outline-dark me-1">Booking ${data.bookingReference}</a>`;
+            }
+            if (data.activeSessionId) {
+                actionsHtml += `<a href="/Operator/CheckOut?sessionId=${data.activeSessionId}" class="btn btn-sm btn-warning">Proceed to Exit Check-Out</a>`;
+            }
+
+            box.innerHTML = `
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                    <div>
+                        <div class="fw-bold">Plate: <code>${data.plate}</code> &bull; ${data.confidence}% &bull; <span class="badge bg-dark">${data.matchStatus}</span></div>
+                        <div class="small mt-1">${data.summary}</div>
+                    </div>
+                    <div>${actionsHtml}</div>
+                </div>`;
+
+            // Animate Gate Barrier
+            const arm = document.getElementById('gateArm');
+            const badge = document.getElementById('gateStatusBadge');
+            const detail = document.getElementById('gateStatusDetail');
+            arm.classList.remove('gate-open', 'gate-fault');
+
+            if (data.gateResult === 'Opened') {
+                arm.classList.add('gate-open');
+                badge.className = 'badge bg-success';
+                badge.textContent = 'BARRIER OPEN';
+                detail.textContent = `${data.gateId} opened automatically for ${data.plate}.`;
+            } else if (data.gateResult === 'Failed') {
+                arm.classList.add('gate-fault');
+                badge.className = 'badge bg-danger';
+                badge.textContent = 'CONTROLLER FAULT';
+                detail.textContent = `${data.gateId} did not respond. Use Manual Operator Override below.`;
+            } else {
+                badge.className = 'badge bg-secondary';
+                badge.textContent = 'CLOSED (REJECTED)';
+                detail.textContent = `${data.gateId} kept closed (${data.matchStatus}).`;
+            }
+
+            // Prepend row to recent detections table
+            const tbody = document.getElementById('recentDetectionsBody');
+            const tr = document.createElement('tr');
+            tr.className = 'small table-info';
+            tr.innerHTML = `<td>Just now</td><td>${document.getElementById('anprCameraId').value}</td><td><code>${data.plate}</code></td><td>${data.confidence}%</td><td><span class="badge bg-dark">${data.matchStatus}</span></td><td>${data.bookingReference || '-'}</td>`;
+            tbody.prepend(tr);
+        }
+    </script>
+}

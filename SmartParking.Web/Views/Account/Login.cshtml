@@ -1,0 +1,66 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Login";
+}
+
+<div class="row justify-content-center py-3">
+    <div class="col-md-5">
+        <div class="card shadow border-0">
+            <div class="card-body p-4 p-md-5">
+                <div class="text-center mb-4">
+                    <span class="badge bg-primary-subtle text-primary rounded-circle p-3 mb-2 fs-4"><i class="bi bi-p-square-fill"></i></span>
+                    <h3 class="fw-bold mb-1">Welcome Back</h3>
+                    <p class="text-muted small mb-0">Sign in to your Smart Parking account</p>
+                </div>
+
+                <form asp-action="Login" method="post" id="loginForm">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label small fw-semibold"></label>
+                        <input asp-for="Email" id="emailInput" class="form-control" placeholder="name@smartparking.local" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label small fw-semibold"></label>
+                        <input asp-for="Password" id="passwordInput" class="form-control" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <input asp-for="RememberMe" class="form-check-input" />
+                        <label asp-for="RememberMe" class="form-check-label small"></label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Sign In</button>
+                </form>
+
+                <hr class="my-4" />
+                <div class="text-center">
+                    <div class="small fw-semibold text-muted mb-2">1-Click Demo Role Sign-In</div>
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        <button type="button" class="btn btn-xs btn-outline-primary" onclick="quickLogin('customer@smartparking.local','Customer@123')">Customer</button>
+                        <button type="button" class="btn btn-xs btn-outline-success" onclick="quickLogin('operator@smartparking.local','Operator@123')">Operator</button>
+                        <button type="button" class="btn btn-xs btn-outline-warning text-dark" onclick="quickLogin('manager@smartparking.local','Manager@123')">Manager</button>
+                        <button type="button" class="btn btn-xs btn-outline-dark" onclick="quickLogin('admin@smartparking.local','Admin@123')">SuperAdmin</button>
+                    </div>
+                </div>
+                <div class="mt-3 text-center small">
+                    New driver? <a asp-action="Register" class="fw-semibold">Create an account</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function quickLogin(email, pass) {
+            document.getElementById('emailInput').value = email;
+            document.getElementById('passwordInput').value = pass;
+            document.getElementById('loginForm').submit();
+        }
+    </script>
+}

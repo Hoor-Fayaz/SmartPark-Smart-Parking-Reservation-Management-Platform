@@ -1,0 +1,64 @@
+@model CheckOutViewModel
+@{
+    ViewData["Title"] = "Vehicle Check-Out & Billing";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white fw-bold">
+                Check-Out &amp; Payment &mdash; Session #@Model.SessionId
+            </div>
+            <div class="card-body p-4">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>Booking Ref:</strong> <code>@Model.BookingReference</code></p>
+                        <p class="mb-1"><strong>Customer:</strong> @Model.CustomerName</p>
+                        <p class="mb-1"><strong>Vehicle:</strong> @Model.VehiclePlate (@Model.VehicleType)</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>Facility:</strong> @Model.FacilityName</p>
+                        <p class="mb-1"><strong>Space:</strong> <strong>@Model.SpaceCode</strong></p>
+                        <p class="mb-1"><strong>Entry:</strong> @Model.EntryTime.ToString("g")</p>
+                        <p class="mb-0"><strong>Exit (Now):</strong> @Model.ProposedExitTime.ToString("g") (@Model.BillableHours billable hr)</p>
+                    </div>
+                </div>
+
+                <div class="alert alert-light border">
+                    <div class="small text-muted mb-2">@Model.BreakdownSummary</div>
+                    <div class="d-flex justify-content-between"><span>Subtotal:</span><strong>PKR @Model.Subtotal.ToString("N2")</strong></div>
+                    <div class="d-flex justify-content-between text-success"><span>Discount:</span><strong>- PKR @Model.DiscountAmount.ToString("N2")</strong></div>
+                    <div class="d-flex justify-content-between"><span>Tax:</span><strong>+ PKR @Model.TaxAmount.ToString("N2")</strong></div>
+                    <hr class="my-2" />
+                    <div class="d-flex justify-content-between fs-5 fw-bold text-primary">
+                        <span>Total Due:</span><span>PKR @Model.TotalAmount.ToString("N2")</span>
+                    </div>
+                </div>
+
+                <form asp-action="ConfirmCheckOut" method="post">
+                    <input type="hidden" asp-for="SessionId" />
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="PaymentMethod" class="form-label fw-semibold"></label>
+                            <select asp-for="PaymentMethod" asp-items="Html.GetEnumSelectList<PaymentMethod>()" class="form-select"></select>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="DiscountCode" class="form-label fw-semibold"></label>
+                            <input asp-for="DiscountCode" class="form-control" placeholder="Optional code (e.g. STUDENT15)" />
+                        </div>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input asp-for="SimulateFailure" class="form-check-input" />
+                        <label asp-for="SimulateFailure" class="form-check-label text-muted small"></label>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success btn-lg">Confirm Payment &amp; Release Space</button>
+                        <a asp-action="Index" class="btn btn-outline-secondary btn-lg">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

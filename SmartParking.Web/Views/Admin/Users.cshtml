@@ -1,0 +1,50 @@
+@model IEnumerable<AdminUserViewModel>
+@{
+    ViewData["Title"] = "User & Role Management";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0">Platform Users &amp; Roles</h2>
+    <a asp-action="CreateUser" class="btn btn-primary">+ Create Staff / User</a>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Change Role</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">@u.FullName</td>
+                        <td>@u.Email</td>
+                        <td><span class="badge bg-primary">@u.Role</span></td>
+                        <td><span class="badge @(u.IsActive ? "bg-success" : "bg-danger")">@(u.IsActive ? "Active" : "Inactive")</span></td>
+                        <td>
+                            <form asp-action="ChangeRole" method="post" class="d-flex gap-1">
+                                <input type="hidden" name="userId" value="@u.Id" />
+                                <select name="newRole" class="form-select form-select-sm" style="width:auto;">
+                                    @foreach (var role in AppRoles.All)
+                                    {
+                                        <option value="@role" selected="@(u.Role == role)">@role</option>
+                                    }
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Update</button>
+                            </form>
+                        </td>
+                        <td>
+                            <form asp-action="ToggleActive" method="post">
+                                <input type="hidden" name="userId" value="@u.Id" />
+                                <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")">
+                                    @(u.IsActive ? "Deactivate" : "Activate")
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

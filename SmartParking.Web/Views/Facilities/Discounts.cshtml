@@ -1,0 +1,75 @@
+@model IEnumerable<Discount>
+@{
+    ViewData["Title"] = "Discount Codes";
+}
+
+<h2 class="fw-bold mb-3">Discount Codes</h2>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr><th>Code</th><th>Type</th><th>Value</th><th>Valid Window</th><th>Status</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in Model)
+                        {
+                            <tr>
+                                <td><code>@d.Code</code><br /><small class="text-muted">@d.Description</small></td>
+                                <td>@d.DiscountType</td>
+                                <td>@(d.DiscountType == DiscountType.Percentage ? $"{d.DiscountValue}%" : $"PKR {d.DiscountValue:N2}")</td>
+                                <td class="small">@d.ValidFrom.ToString("MMM dd, yyyy") &ndash; @d.ValidTo.ToString("MMM dd, yyyy")</td>
+                                <td><span class="badge @(d.IsActive ? "bg-success" : "bg-secondary")">@(d.IsActive ? "Active" : "Inactive")</span></td>
+                                <td>
+                                    <form asp-action="ToggleDiscount" asp-route-id="@d.DiscountId" method="post">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">@(d.IsActive ? "Disable" : "Enable")</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white fw-bold">Create New Discount</div>
+            <div class="card-body">
+                <form asp-action="CreateDiscount" method="post">
+                    <div class="mb-2">
+                        <label class="form-label small">Code</label>
+                        <input name="Code" class="form-control form-control-sm" placeholder="e.g. WEEKEND20" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Description</label>
+                        <input name="Description" class="form-control form-control-sm" />
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small">Type</label>
+                            <select name="DiscountType" asp-items="Html.GetEnumSelectList<DiscountType>()" class="form-select form-select-sm"></select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Value</label>
+                            <input type="number" step="0.01" name="DiscountValue" class="form-control form-control-sm" required />
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small">Valid From</label>
+                            <input type="date" name="ValidFrom" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Valid To</label>
+                            <input type="date" name="ValidTo" value="@DateTime.Today.AddMonths(3).ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Create Discount</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,211 @@
+@model ParkingFacility
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="fw-bold mb-0">@Model.Name</h2>
+        <p class="text-muted mb-0">@Model.Address, @Model.City &bull; @Model.OperatingHours</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to Facilities</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white fw-bold">Zones &amp; Parking Spaces</div>
+            <div class="card-body">
+                @foreach (var z in Model.Zones)
+                {
+                    <div class="border rounded p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 text-primary">@z.ZoneName</h6>
+                            <small class="text-muted">@z.Description</small>
+                        </div>
+
+                        <div class="table-responsive mb-2">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr><th>Code</th><th>Vehicle Type</th><th>Status</th><th>Update Status</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var sp in z.Spaces)
+                                    {
+                                        <tr>
+                                            <td><code>@sp.SpaceCode</code></td>
+                                            <td>@sp.VehicleType</td>
+                                            <td>
+                                                <span class="badge @(sp.SpaceStatus == SpaceStatus.Active ? "bg-success" : sp.SpaceStatus == SpaceStatus.Maintenance ? "bg-warning text-dark" : "bg-secondary")">
+                                                    @sp.SpaceStatus
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <form asp-action="UpdateSpaceStatus" method="post" class="d-flex gap-1">
+                                                    <input type="hidden" name="facilityId" value="@Model.FacilityId" />
+                                                    <input type="hidden" name="spaceId" value="@sp.SpaceId" />
+                                                    <select name="status" class="form-select form-select-sm" style="width:auto;">
+                                                        @foreach (SpaceStatus st in Enum.GetValues<SpaceStatus>())
+                                                        {
+                                                            <option value="@st" selected="@(sp.SpaceStatus == st)">@st</option>
+                                                        }
+                                                    </select>
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <form asp-action="AddSpace" method="post" class="row g-2 mt-2">
+                            <input type="hidden" name="facilityId" value="@Model.FacilityId" />
+                            <input type="hidden" name="zoneId" value="@z.ZoneId" />
+                            <div class="col-md-4">
+                                <input type="text" name="spaceCode" class="form-control form-control-sm" placeholder="Space Code (e.g. A-106)" required />
+                            </div>
+                            <div class="col-md-5">
+                                <select name="vehicleType" asp-items="Html.GetEnumSelectList<VehicleType>()" class="form-select form-select-sm"></select>
+                            </div>
+                            <div class="col-md-3 d-grid">
+                                <button type="submit" class="btn btn-sm btn-success">+ Add Space</button>
+                            </div>
+                        </form>
+                    </div>
+                }
+
+                <form asp-action="AddZone" method="post" class="row g-2 mt-3 border-top pt-3">
+                    <input type="hidden" name="facilityId" value="@Model.FacilityId" />
+                    <div class="col-md-4"><input type="text" name="zoneName" class="form-control form-control-sm" placeholder="New Zone Name" required /></div>
+                    <div class="col-md-5"><input type="text" name="description" class="form-control form-control-sm" placeholder="Description" /></div>
+                    <div class="col-md-3 d-grid"><button type="submit" class="btn btn-sm btn-primary">+ Add Zone</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white fw-bold">Pricing Rules</div>
+            <div class="card-body">
+                <table class="table table-sm mb-3">
+                    <thead class="table-light">
+                        <tr><th>Type</th><th>1st Hr</th><th>Addl Hr</th><th>Daily Cap</th><th>Tax%</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var pr in Model.PricingRules.OrderBy(r => r.VehicleType))
+                        {
+                            <tr>
+                                <td>@pr.VehicleType</td>
+                                <td>@pr.FirstHourRate.ToString("N0")</td>
+                                <td>@pr.AdditionalHourRate.ToString("N0")</td>
+                                <td>@pr.DailyCap.ToString("N0")</td>
+                                <td>@pr.TaxPercentage%</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                <h6 class="fw-bold small">Add / Update Pricing Rule</h6>
+                <form asp-action="AddPricingRule" method="post" class="row g-2">
+                    <input type="hidden" name="facilityId" value="@Model.FacilityId" />
+                    <div class="col-6">
+                        <label class="form-label small mb-0">Vehicle Type</label>
+                        <select name="vehicleType" asp-items="Html.GetEnumSelectList<VehicleType>()" class="form-select form-select-sm"></select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-0">First Hr Rate</label>
+                        <input type="number" step="0.01" name="firstHourRate" value="100" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-0">Addl Hr Rate</label>
+                        <input type="number" step="0.01" name="additionalHourRate" value="60" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-0">Daily Cap</label>
+                        <input type="number" step="0.01" name="dailyCap" value="500" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-0">Tax %</label>
+                        <input type="number" step="0.01" name="taxPercentage" value="5" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-0">Effective From</label>
+                        <input type="date" name="effectiveFrom" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-12 d-grid mt-2">
+                        <button type="submit" class="btn btn-sm btn-primary">Save Pricing Rule</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white fw-bold">Schedule Space Maintenance</div>
+            <div class="card-body">
+                <form asp-action="ScheduleMaintenance" method="post" class="row g-2">
+                    <input type="hidden" name="facilityId" value="@Model.FacilityId" />
+                    <div class="col-12">
+                        <label class="form-label small mb-0">Space</label>
+                        <select name="spaceId" class="form-select form-select-sm">
+                            @foreach (var sp in Model.Zones.SelectMany(z => z.Spaces))
+                            {
+                                <option value="@sp.SpaceId">@sp.SpaceCode (@sp.Zone?.ZoneName)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-0">Start</label>
+                        <input type="datetime-local" name="startTime" value="@DateTime.Now.AddHours(1).ToString("yyyy-MM-ddTHH:mm")" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-0">End</label>
+                        <input type="datetime-local" name="endTime" value="@DateTime.Now.AddHours(3).ToString("yyyy-MM-ddTHH:mm")" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small mb-0">Reason</label>
+                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="e.g. Repainting / Charger inspection" required />
+                    </div>
+                    <div class="col-12 d-grid mt-2">
+                        <button type="submit" class="btn btn-sm btn-warning">Schedule Maintenance</button>
+                    </div>
+                </form>
+
+                @{
+                    var activeMaint = Model.Zones.SelectMany(z => z.Spaces).SelectMany(s => s.MaintenanceRecords)
+                        .Where(m => m.Status == MaintenanceStatus.Scheduled || m.Status == MaintenanceStatus.InProgress)
+                        .OrderBy(m => m.StartTime).ToList();
+                }
+                @if (activeMaint.Any())
+                {
+                    <hr />
+                    <h6 class="fw-bold small">Active / Scheduled Maintenance</h6>
+                    @foreach (var m in activeMaint)
+                    {
+                        <div class="border rounded p-2 mb-2 small d-flex justify-content-between align-items-center gap-2">
+                            <div>
+                                <strong>@m.Space?.SpaceCode</strong>: @m.Reason
+                                <div class="text-muted">@m.StartTime.ToString("MMM dd HH:mm") &ndash; @m.EndTime.ToString("HH:mm")</div>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <form asp-action="UpdateMaintenanceStatus" method="post">
+                                    <input type="hidden" name="facilityId" value="@Model.FacilityId" />
+                                    <input type="hidden" name="maintenanceId" value="@m.MaintenanceId" />
+                                    <input type="hidden" name="status" value="@MaintenanceStatus.Completed" />
+                                    <button type="submit" class="btn btn-xs btn-success">Done</button>
+                                </form>
+                                <form asp-action="UpdateMaintenanceStatus" method="post">
+                                    <input type="hidden" name="facilityId" value="@Model.FacilityId" />
+                                    <input type="hidden" name="maintenanceId" value="@m.MaintenanceId" />
+                                    <input type="hidden" name="status" value="@MaintenanceStatus.Cancelled" />
+                                    <button type="submit" class="btn btn-xs btn-outline-danger">Cancel</button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>

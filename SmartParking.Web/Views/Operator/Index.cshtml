@@ -1,0 +1,191 @@
+@model OperatorDashboardViewModel
+@{
+    ViewData["Title"] = "Operator Gate Operations";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold mb-0">Gate Operations &amp; Session Desk</h2>
+        <p class="text-muted mb-0">Verify reservations, record vehicle check-in/check-out, and collect simulated payments</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Anpr" asp-action="Index" class="btn btn-primary btn-sm">
+            <i class="bi bi-camera-video-fill me-1"></i>AI ANPR Video Studio
+        </a>
+        <form asp-action="ExpireOverdue" method="post">
+            <button type="submit" class="btn btn-outline-warning text-dark btn-sm">Expire Overdue (&gt;30 min)</button>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2">
+            <div class="col-md-9">
+                <input type="text" name="query" value="@Model.SearchQuery" class="form-control" placeholder="Search by Booking Reference (e.g. PRK-...) or Vehicle Plate (e.g. ICT-2026)..." />
+            </div>
+            <div class="col-md-3 d-grid">
+                <button type="submit" class="btn btn-primary">Verify Reservation</button>
+            </div>
+        </form>
+
+        @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+        {
+            <hr />
+            <h6 class="fw-bold">Search Results for "@Model.SearchQuery"</h6>
+            @if (!Model.VerifiedReservations.Any())
+            {
+                <p class="text-muted small mb-0">No matching reservations found.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Ref</th><th>Customer</th><th>Plate</th><th>Space</th><th>Slot</th><th>Status</th><th>Action</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in Model.VerifiedReservations)
+                            {
+                                <tr>
+                                    <td><code>@r.BookingReference</code></td>
+                                    <td>@r.Customer?.FullName</td>
+                                    <td><strong>@r.Vehicle?.RegistrationNumber</strong></td>
+                                    <td>@r.Space?.SpaceCode</td>
+                                    <td class="small">@r.StartTime.ToString("g") &ndash; @r.EndTime.ToString("t")</td>
+                                    <td><span class="badge bg-primary">@r.Status</span></td>
+                                    <td>
+                                        @if (r.Status == ReservationStatus.Confirmed)
+                                        {
+                                            <form asp-action="CheckIn" method="post" class="d-inline">
+                                                <input type="hidden" name="reservationId" value="@r.ReservationId" />
+                                                <button type="submit" class="btn btn-sm btn-success">Check In</button>
+                                            </form>
+                                        }
+                                        else if (r.Status == ReservationStatus.CheckedIn && r.ParkingSession != null)
+                                        {
+                                            <a asp-action="CheckOut" asp-route-sessionId="@r.ParkingSession.SessionId" class="btn btn-sm btn-warning">Check Out</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white fw-bold small text-uppercase text-muted">
+        <i class="bi bi-car-front-fill text-success me-1"></i> Quick Walk-In Vehicle Entry (No Prior Booking)
+    </div>
+    <div class="card-body py-3">
+        <form asp-action="WalkInCheckIn" method="post" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <select name="facilityId" class="form-select form-select-sm" required>
+                    @foreach (var f in (IEnumerable<ParkingFacility>)(ViewBag.Facilities ?? Enumerable.Empty<ParkingFacility>()))
+                    {
+                        <option value="@f.FacilityId">@f.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <input type="text" name="registrationNumber" class="form-control form-control-sm" placeholder="Plate (e.g. LHR-8890)" required />
+            </div>
+            <div class="col-md-3">
+                <select name="vehicleType" asp-items="Html.GetEnumSelectList<VehicleType>()" class="form-select form-select-sm"></select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-success btn-sm fw-semibold">Walk-In Check-In</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white fw-bold">Active Parking Sessions (@Model.ActiveSessions.Count)</div>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Space</th><th>Plate</th><th>Elapsed Time</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.ActiveSessions.Any())
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-3">No vehicles currently parked.</td></tr>
+                        }
+                        @foreach (var s in Model.ActiveSessions)
+                        {
+                            <tr>
+                                <td><strong>@s.Space?.SpaceCode</strong><br /><small class="text-muted">@s.Space?.Zone?.Facility?.Name</small></td>
+                                <td><code>@s.Vehicle?.RegistrationNumber</code></td>
+                                <td class="small">
+                                    <span class="badge bg-success-subtle text-success live-timer" data-entry="@s.EntryTime.ToString("yyyy-MM-ddTHH:mm:ss")">--:--:--</span>
+                                    <div class="text-muted" style="font-size:0.72rem;">In: @s.EntryTime.ToString("HH:mm")</div>
+                                </td>
+                                <td>
+                                    <a asp-action="CheckOut" asp-route-sessionId="@s.SessionId" class="btn btn-sm btn-warning">Check Out &amp; Bill</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white fw-bold">Confirmed Reservations Awaiting Check-In (@Model.TodayConfirmedReservations.Count)</div>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Ref</th><th>Plate / Space</th><th>Start</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.TodayConfirmedReservations.Any())
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-3">No pending arrivals.</td></tr>
+                        }
+                        @foreach (var r in Model.TodayConfirmedReservations)
+                        {
+                            <tr>
+                                <td><code>@r.BookingReference</code></td>
+                                <td>@r.Vehicle?.RegistrationNumber &bull; <strong>@r.Space?.SpaceCode</strong></td>
+                                <td class="small">@r.StartTime.ToString("MMM dd HH:mm")</td>
+                                <td>
+                                    <form asp-action="CheckIn" method="post" class="d-inline">
+                                        <input type="hidden" name="reservationId" value="@r.ReservationId" />
+                                        <button type="submit" class="btn btn-sm btn-success">Check In</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function updateTimers() {
+            const now = Date.now();
+            document.querySelectorAll('.live-timer').forEach(el => {
+                const entry = new Date(el.getAttribute('data-entry')).getTime();
+                const diffSec = Math.max(0, Math.floor((now - entry) / 1000));
+                const h = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+                const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+                const s = String(diffSec % 60).padStart(2, '0');
+                el.textContent = `${h}:${m}:${s}`;
+            });
+        }
+        updateTimers();
+        setInterval(updateTimers, 1000);
+    </script>
+}

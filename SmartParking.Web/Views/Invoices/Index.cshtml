@@ -1,0 +1,49 @@
+@model IEnumerable<Invoice>
+@{
+    ViewData["Title"] = "Invoices";
+}
+
+<h2 class="fw-bold mb-3">Invoices &amp; Payment Records</h2>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Issued At</th>
+                    <th>Customer / Vehicle</th>
+                    <th>Method</th>
+                    <th>Subtotal</th>
+                    <th>Discount</th>
+                    <th>Tax</th>
+                    <th>Total</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="9" class="text-center text-muted py-4">No invoices available yet.</td></tr>
+                }
+                @foreach (var inv in Model)
+                {
+                    <tr>
+                        <td><code>@inv.InvoiceNumber</code></td>
+                        <td class="small">@inv.IssuedAt.ToString("g")</td>
+                        <td>
+                            @inv.Payment?.Reservation?.Customer?.FullName<br />
+                            <small class="text-muted">@inv.Payment?.Session?.Vehicle?.RegistrationNumber</small>
+                        </td>
+                        <td>@inv.Payment?.Method</td>
+                        <td>@inv.Subtotal.ToString("N2")</td>
+                        <td class="text-success">-@inv.Discount.ToString("N2")</td>
+                        <td>@inv.Tax.ToString("N2")</td>
+                        <td class="fw-bold">PKR @inv.Total.ToString("N2")</td>
+                        <td><a asp-action="Details" asp-route-id="@inv.InvoiceId" class="btn btn-sm btn-outline-primary">View Receipt</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
