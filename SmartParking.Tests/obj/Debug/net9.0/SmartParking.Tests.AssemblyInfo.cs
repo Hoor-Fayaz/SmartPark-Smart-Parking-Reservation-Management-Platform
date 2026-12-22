@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SmartParking.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c1de8d10dd0321dda077009791480c03a01b5bc2")]
 [assembly: System.Reflection.AssemblyProductAttribute("SmartParking.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SmartParking.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -182,6 +182,72 @@ public static class DbInitializer
             if (updated) await context.SaveChangesAsync();
         }
 
+        // Ensure additional Abbottabad facilities exist (idempotent for existing & fresh DBs)
+        await EnsureAbbottabadFacilityAsync(
+            context,
+            name: "Supply Bazaar Smart Parking",
+            address: "Supply Bazaar, Main Mansehra Road",
+            operatingHours: "07:00 - 23:00",
+            turnaroundMinutes: 5,
+            lat: 34.1618,
+            lng: 73.2194,
+            zoneName: "Main Bazaar Level",
+            zoneDesc: "Shopper & commercial bays",
+            spaces: [("SB-101", VehicleType.Car), ("SB-102", VehicleType.Car), ("SB-103", VehicleType.SUV), ("SB-104", VehicleType.Motorcycle), ("SB-105", VehicleType.Motorcycle)],
+            firstHrCar: 90m, addlHrCar: 50m, dailyCapCar: 450m, taxPct: 5m);
+
+        await EnsureAbbottabadFacilityAsync(
+            context,
+            name: "Fawara Chowk Central Plaza Lot",
+            address: "Fawara Chowk, Cantt Bazaar",
+            operatingHours: "24/7",
+            turnaroundMinutes: 5,
+            lat: 34.1512,
+            lng: 73.2136,
+            zoneName: "Cantt Central Deck",
+            zoneDesc: "24/7 central market & cantt parking",
+            spaces: [("FC-101", VehicleType.Car), ("FC-102", VehicleType.Car), ("FC-103", VehicleType.SUV), ("FC-104", VehicleType.Van), ("FC-105", VehicleType.EV)],
+            firstHrCar: 110m, addlHrCar: 70m, dailyCapCar: 550m, taxPct: 5m);
+
+        await EnsureAbbottabadFacilityAsync(
+            context,
+            name: "Jadoon Plaza & Mall Parking",
+            address: "Mansehra Road, Mandian",
+            operatingHours: "09:00 - 23:30",
+            turnaroundMinutes: 10,
+            lat: 34.1912,
+            lng: 73.2372,
+            zoneName: "Basement Covered Garage",
+            zoneDesc: "Covered mall & dining parking with EV bay",
+            spaces: [("JP-101", VehicleType.Car), ("JP-102", VehicleType.Car), ("JP-103", VehicleType.Car), ("JP-104", VehicleType.SUV), ("JP-105", VehicleType.EV), ("JP-106", VehicleType.Motorcycle)],
+            firstHrCar: 120m, addlHrCar: 75m, dailyCapCar: 600m, taxPct: 8m);
+
+        await EnsureAbbottabadFacilityAsync(
+            context,
+            name: "PMA Kakul Road Visitor Parking",
+            address: "Kakul Road, Near Abbottabad Stadium",
+            operatingHours: "06:00 - 22:00",
+            turnaroundMinutes: 0,
+            lat: 34.1725,
+            lng: 73.2358,
+            zoneName: "Stadium & Kakul Lot",
+            zoneDesc: "Open-air visitor & event parking",
+            spaces: [("KR-101", VehicleType.Car), ("KR-102", VehicleType.Car), ("KR-103", VehicleType.SUV), ("KR-104", VehicleType.Van), ("KR-105", VehicleType.Motorcycle)],
+            firstHrCar: 70m, addlHrCar: 40m, dailyCapCar: 350m, taxPct: 0m);
+
+        await EnsureAbbottabadFacilityAsync(
+            context,
+            name: "Shimla Hill Viewpoint Parking",
+            address: "Shimla Hill Road, Abbottabad",
+            operatingHours: "07:00 - 21:00",
+            turnaroundMinutes: 5,
+            lat: 34.1585,
+            lng: 73.2042,
+            zoneName: "Hilltop Tourist Bay",
+            zoneDesc: "Scenic viewpoint parking for cars, SUVs & vans",
+            spaces: [("SH-101", VehicleType.Car), ("SH-102", VehicleType.Car), ("SH-103", VehicleType.SUV), ("SH-104", VehicleType.Van)],
+            firstHrCar: 80m, addlHrCar: 50m, dailyCapCar: 400m, taxPct: 0m);
+
         // 4. Seed Discounts
         if (!await context.Discounts.AnyAsync())
         {
@@ -236,7 +302,33 @@ public static class DbInitializer
             await context.SaveChangesAsync();
         }
 
-        // 6. Seed Initial Audit Log
+        // 6. Seed Initial Facility Reviews
+        if (!await context.FacilityReviews.AnyAsync())
+        {
+            var allFacilities = await context.ParkingFacilities.ToListAsync();
+            var comments = new[]
+            {
+                "Clean, well-lit bays and smooth gate entry.",
+                "Easy to find on the map and very fair hourly rates.",
+                "Quick QR check-in and helpful gate staff."
+            };
+            int idx = 0;
+            foreach (var f in allFacilities.Take(6))
+            {
+                context.FacilityReviews.Add(new FacilityReview
+                {
+                    FacilityId = f.FacilityId,
+                    CustomerId = customerUser.Id,
+                    Rating = idx % 3 == 0 ? 5 : 4,
+                    Comment = comments[idx % comments.Length],
+                    CreatedAt = DateTime.Now.AddDays(-idx)
+                });
+                idx++;
+            }
+            await context.SaveChangesAsync();
+        }
+
+        // 7. Seed Initial Audit Log
         if (!await context.AuditLogs.AnyAsync())
         {
             context.AuditLogs.Add(new AuditLog
@@ -284,5 +376,86 @@ public static class DbInitializer
         }
 
         return user;
+    }
+
+    private static async Task EnsureAbbottabadFacilityAsync(
+        ApplicationDbContext context,
+        string name,
+        string address,
+        string operatingHours,
+        int turnaroundMinutes,
+        double lat,
+        double lng,
+        string zoneName,
+        string zoneDesc,
+        (string Code, VehicleType Type)[] spaces,
+        decimal firstHrCar,
+        decimal addlHrCar,
+        decimal dailyCapCar,
+        decimal taxPct)
+    {
+        if (await context.ParkingFacilities.AnyAsync(f => f.Name == name))
+            return;
+
+        var facility = new ParkingFacility
+        {
+            Name = name,
+            Address = address,
+            City = "Abbottabad",
+            OperatingHours = operatingHours,
+            TurnaroundMinutes = turnaroundMinutes,
+            Latitude = lat,
+            Longitude = lng,
+            IsActive = true
+        };
+        context.ParkingFacilities.Add(facility);
+        await context.SaveChangesAsync();
+
+        var zone = new ParkingZone
+        {
+            FacilityId = facility.FacilityId,
+            ZoneName = zoneName,
+            Description = zoneDesc,
+            IsActive = true
+        };
+        context.ParkingZones.Add(zone);
+        await context.SaveChangesAsync();
+
+        context.ParkingSpaces.AddRange(spaces.Select(s => new ParkingSpace
+        {
+            ZoneId = zone.ZoneId,
+            SpaceCode = s.Code,
+            VehicleType = s.Type,
+            SpaceStatus = SpaceStatus.Active,
+            IsActive = true
+        }));
+
+        var now = DateTime.Today.AddDays(-1);
+        var distinctTypes = spaces.Select(s => s.Type).Distinct();
+        foreach (var vt in distinctTypes)
+        {
+            decimal mult = vt switch
+            {
+                VehicleType.Motorcycle => 0.40m,
+                VehicleType.SUV => 1.35m,
+                VehicleType.Van => 1.55m,
+                VehicleType.EV => 1.20m,
+                _ => 1.00m
+            };
+
+            context.PricingRules.Add(new PricingRule
+            {
+                FacilityId = facility.FacilityId,
+                VehicleType = vt,
+                FirstHourRate = Math.Round(firstHrCar * mult, 0),
+                AdditionalHourRate = Math.Round(addlHrCar * mult, 0),
+                DailyCap = Math.Round(dailyCapCar * mult, 0),
+                TaxPercentage = taxPct,
+                EffectiveFrom = now,
+                IsActive = true
+            });
+        }
+
+        await context.SaveChangesAsync();
     }
 }

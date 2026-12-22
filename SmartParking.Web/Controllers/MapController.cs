@@ -24,6 +24,7 @@ public class MapController : Controller
             .Include(f => f.Zones)
                 .ThenInclude(z => z.Spaces)
             .Include(f => f.PricingRules)
+            .Include(f => f.Reviews)
             .Where(f => f.IsActive)
             .ToListAsync();
 
@@ -87,7 +88,9 @@ public class MapController : Controller
                 startingRate = rule?.FirstHourRate ?? 0m,
                 dailyCap = rule?.DailyCap ?? 0m,
                 supportedTypes,
-                zonesCount = f.Zones.Count(z => z.IsActive)
+                zonesCount = f.Zones.Count(z => z.IsActive),
+                avgRating = f.Reviews.Any() ? Math.Round(f.Reviews.Average(r => r.Rating), 1) : 0.0,
+                reviewCount = f.Reviews.Count
             };
         }).ToList();
 

@@ -148,4 +148,44 @@ public class AvailabilityAndWorkflowTests
         Assert.StartsWith("INV-", invoice.InvoiceNumber);
         Assert.Equal(100m, invoice.Total); // 1st hour minimum
     }
+
+    [Fact]
+    public async Task CustomerSelfPay_PreventsDoubleChargeAtOperatorCheckOut()
+    {
+        using var db = CreateInMemoryContext();
+        var (facility, _, _, vehicle) = await SeedBasicDataAsync(db);
+
+        var availability = new AvailabilityService(db);
+        var notifications = new NotificationService(db);
+        var audit = new AuditService(db);
+        var billing = new BillingService(db, new StandardHourlyPricingStrategy(), notifications, audit);
+
+        var reservationService = new ReservationService(
+            db, availability, billing,
+            new IAllocationStrategy[] { new ManualAllocationStrategy(), new AutomaticAllocationStrategy() },
+            notifications, audit);
+
+        var sessionService = new ParkingSessionService(db, billing, notifications, audit, availability);
+
+        var start = DateTime.Now.AddHours(1);
+        var reservation = await reservationService.CreateReservationAsync(
+            "cust-1", "Test Driver", facility.FacilityId, vehicle.VehicleId,
+            start, start.AddHours(2), AllocationMode.Automatic);
+
+        // Customer pays online before arriving (PKR 150 for 2 hours)
+        var (prePayment, preInvoice) = await billing.PayReservationByCustomerAsync(
+            reservation.ReservationId, "cust-1", "Test Driver", PaymentMethod.MobileWallet, "0300-1234567");
+
+        Assert.Equal(PaymentStatus.Paid, prePayment.PaymentStatus);
+        Assert.Equal(150m, preInvoice.Total);
+
+        // Operator checks in and checks out within the paid window -> should NOT double-charge!
+        var session = await sessionService.CheckInAsync(reservation.ReservationId, "op-1", "Gate Operator");
+        var (_, checkoutPayment, checkoutInvoice) = await sessionService.CheckOutAsync(
+            session.SessionId, "op-1", "Gate Operator", PaymentMethod.Card);
+
+        Assert.Equal(prePayment.PaymentId, checkoutPayment.PaymentId);
+        Assert.Equal(preInvoice.InvoiceId, checkoutInvoice.InvoiceId);
+        Assert.Equal(1, await db.Payments.CountAsync(p => p.PaymentStatus == PaymentStatus.Paid));
+    }
 }

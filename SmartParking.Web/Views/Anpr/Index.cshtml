@@ -5,8 +5,8 @@
 
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <div>
-        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2 mb-1">
-            <i class="bi bi-camera-video-fill me-1"></i> AI Vision &amp; Software Gate Simulation
+        <span id="anprEngineBadge" class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2 mb-1">
+            <i class="bi bi-cpu me-1"></i> Checking OCR Engine...
         </span>
         <h2 class="fw-bold mb-0">ANPR Video/Image Detection &amp; Gate Control Studio</h2>
         <p class="text-muted mb-0">Upload a vehicle video, photo, or use webcam OCR (Tesseract.js) to verify plates against reservations and control the gate.</p>
@@ -315,6 +315,22 @@
         let currentMode = 'video';
         let webcamStream = null;
         let autoScanTimer = null;
+        let pythonAnprAvailable = false;
+
+        (async function checkPythonAnpr() {
+            const badge = document.getElementById('anprEngineBadge');
+            try {
+                const res = await fetch('http://127.0.0.1:8001/health', { signal: AbortSignal.timeout(1500) });
+                if (res.ok) {
+                    pythonAnprAvailable = true;
+                    badge.className = 'badge bg-success-subtle text-success rounded-pill px-3 py-2 mb-1';
+                    badge.innerHTML = '<i class="bi bi-cpu-fill me-1"></i> Python OpenCV + EasyOCR Connected';
+                    return;
+                }
+            } catch {}
+            badge.className = 'badge bg-primary-subtle text-primary rounded-pill px-3 py-2 mb-1';
+            badge.innerHTML = '<i class="bi bi-browser-chrome me-1"></i> Browser Tesseract.js OCR Active (Python Service Optional)';
+        })();
 
         function switchSource(mode) {
             currentMode = mode;
@@ -429,25 +445,46 @@
             scanLine.classList.remove('d-none');
 
             try {
-                const result = await Tesseract.recognize(dataUrl, 'eng', {
-                    logger: m => {
-                        if (m.status) statusText.textContent = 'OCR: ' + m.status;
-                        if (typeof m.progress === 'number') {
-                            const pct = Math.round(m.progress * 100);
-                            progBar.style.width = pct + '%';
-                            pctText.textContent = pct + '%';
-                        }
+                let extractedPlate = '';
+                let confidence = 0.5;
+
+                if (pythonAnprAvailable) {
+                    statusText.textContent = 'Running Python OpenCV + EasyOCR...';
+                    progBar.style.width = '65%';
+                    pctText.textContent = '65%';
+                    const pyRes = await fetch('http://127.0.0.1:8001/detect', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ imageBase64: dataUrl })
+                    });
+                    if (pyRes.ok) {
+                        const pyData = await pyRes.json();
+                        extractedPlate = pyData.plate || '';
+                        confidence = pyData.confidence || 0.5;
                     }
-                });
+                }
 
-                // Extract most plate-like token (letters + digits, 4-10 chars)
-                const rawText = (result.data.text || '').toUpperCase();
-                const matches = rawText.match(/[A-Z]{2,4}[-\s]?\d{2,4}/g);
-                const extractedPlate = matches && matches.length > 0
-                    ? matches[0].replace(/\s+/g, '-')
-                    : rawText.replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+                if (!extractedPlate) {
+                    const result = await Tesseract.recognize(dataUrl, 'eng', {
+                        logger: m => {
+                            if (m.status) statusText.textContent = 'OCR: ' + m.status;
+                            if (typeof m.progress === 'number') {
+                                const pct = Math.round(m.progress * 100);
+                                progBar.style.width = pct + '%';
+                                pctText.textContent = pct + '%';
+                            }
+                        }
+                    });
 
-                const confidence = Math.max(0.1, Math.min(0.99, (result.data.confidence || 50) / 100));
+                    const rawText = (result.data.text || '').toUpperCase();
+                    const matches = rawText.match(/[A-Z]{2,4}[-\s]?\d{2,4}/g);
+                    extractedPlate = matches && matches.length > 0
+                        ? matches[0].replace(/\s+/g, '-')
+                        : rawText.replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+
+                    confidence = Math.max(0.1, Math.min(0.99, (result.data.confidence || 50) / 100));
+                }
+
                 await submitDetection(extractedPlate, confidence, dataUrl);
             } catch (err) {
                 alert('OCR failed: ' + err.message);

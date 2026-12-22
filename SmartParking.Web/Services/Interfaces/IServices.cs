@@ -55,6 +55,14 @@ public interface IBillingService
         BillingCalculationResult calculation,
         PaymentMethod method,
         bool simulateFailure = false);
+
+    Task<(Payment Payment, Invoice Invoice)> PayReservationByCustomerAsync(
+        int reservationId,
+        string customerId,
+        string customerName,
+        PaymentMethod method,
+        string? paymentAccountInfo = null,
+        bool simulateFailure = false);
 }
 
 public interface IReservationService
@@ -71,6 +79,7 @@ public interface IReservationService
         string? discountCode = null);
 
     Task CancelReservationAsync(int reservationId, string actingUserId, string actingUserName, bool isAdminOrManager = false, string? reason = null);
+    Task<Reservation> ExtendReservationAsync(int reservationId, int extraHours, string actingUserId, string actingUserName, bool isAdminOrManager = false);
     Task<int> ExpireOverdueReservationsAsync(int graceMinutes = 30);
     Task<Reservation?> GetByReferenceAsync(string bookingReference);
 }

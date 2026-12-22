@@ -104,8 +104,20 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcT3BlcmF0b3JcQ2hlY2tPdXQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/Hoor/University stuff/7th Semester/Advanced Programming/Smart Parking/SmartParking.Web/Views/Operator/Heatmap.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcT3BlcmF0b3JcSGVhdG1hcC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/Hoor/University stuff/7th Semester/Advanced Programming/Smart Parking/SmartParking.Web/Views/Operator/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcT3BlcmF0b3JcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Hoor/University stuff/7th Semester/Advanced Programming/Smart Parking/SmartParking.Web/Views/Passes/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUGFzc2VzXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Hoor/University stuff/7th Semester/Advanced Programming/Smart Parking/SmartParking.Web/Views/Profile/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUHJvZmlsZVxJbmRleC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Hoor/University stuff/7th Semester/Advanced Programming/Smart Parking/SmartParking.Web/Views/Reservations/Details.cshtml]

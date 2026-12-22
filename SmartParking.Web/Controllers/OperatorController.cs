@@ -155,6 +155,16 @@ public class OperatorController : Controller
             now,
             appliedCode);
 
+        decimal alreadyPaid = 0m;
+        if (session.ReservationId.HasValue)
+        {
+            alreadyPaid = await _context.Payments
+                .AsNoTracking()
+                .Where(p => p.ReservationId == session.ReservationId.Value && p.PaymentStatus == PaymentStatus.Paid)
+                .SumAsync(p => (decimal?)p.Amount) ?? 0m;
+        }
+        decimal balanceDue = Math.Max(0m, Math.Round(calc.TotalAmount - alreadyPaid, 2, MidpointRounding.AwayFromZero));
+
         var vm = new CheckOutViewModel
         {
             SessionId = session.SessionId,
@@ -171,6 +181,8 @@ public class OperatorController : Controller
             DiscountAmount = calc.DiscountAmount,
             TaxAmount = calc.TaxAmount,
             TotalAmount = calc.TotalAmount,
+            AlreadyPaidAmount = alreadyPaid,
+            BalanceDue = balanceDue,
             BreakdownSummary = calc.BreakdownSummary,
             DiscountCode = appliedCode
         };
@@ -214,5 +226,47 @@ public class OperatorController : Controller
             ? $"Marked {count} overdue reservation(s) as Expired and released their slots."
             : "No overdue reservations found.";
         return RedirectToAction(nameof(Index));
+    }
+
+    public async Task<IActionResult> Heatmap(int? facilityId = null)
+    {
+        var facilities = await _context.ParkingFacilities
+            .AsNoTracking()
+            .Where(f => f.IsActive)
+            .OrderBy(f => f.Name)
+            .ToListAsync();
+
+        var selectedId = facilityId ?? facilities.FirstOrDefault()?.FacilityId ?? 0;
+
+        var facility = await _context.ParkingFacilities
+            .AsNoTracking()
+            .Include(f => f.Zones)
+                .ThenInclude(z => z.Spaces)
+                    .ThenInclude(s => s.MaintenanceRecords)
+            .FirstOrDefaultAsync(f => f.FacilityId == selectedId);
+
+        var now = DateTime.Now;
+        var activeSessions = await _context.ParkingSessions
+            .AsNoTracking()
+            .Include(s => s.Vehicle)
+            .Include(s => s.Reservation)
+            .Where(s => s.SessionStatus == SessionStatus.Active)
+            .ToDictionaryAsync(s => s.SpaceId, s => s);
+
+        var upcomingReservations = await _context.Reservations
+            .AsNoTracking()
+            .Include(r => r.Vehicle)
+            .Include(r => r.Customer)
+            .Where(r => r.Status == ReservationStatus.Confirmed && r.StartTime <= now.AddHours(1) && r.EndTime > now)
+            .GroupBy(r => r.SpaceId)
+            .Select(g => g.OrderBy(r => r.StartTime).First())
+            .ToDictionaryAsync(r => r.SpaceId, r => r);
+
+        ViewBag.Facilities = facilities;
+        ViewBag.SelectedFacilityId = selectedId;
+        ViewBag.ActiveSessions = activeSessions;
+        ViewBag.UpcomingReservations = upcomingReservations;
+
+        return View(facility);
     }
 }

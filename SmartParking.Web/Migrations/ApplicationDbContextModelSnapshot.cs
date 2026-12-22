@@ -315,6 +315,73 @@ namespace SmartParking.Web.Migrations
                     b.ToTable("Discounts");
                 });
 
+            modelBuilder.Entity("SmartParking.Web.Models.Entities.FacilityReview", b =>
+                {
+                    b.Property<int>("ReviewId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ReviewId"));
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CustomerId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("FacilityId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReservationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ReviewId");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("FacilityId");
+
+                    b.HasIndex("ReservationId");
+
+                    b.ToTable("FacilityReviews");
+                });
+
+            modelBuilder.Entity("SmartParking.Web.Models.Entities.FavoriteFacility", b =>
+                {
+                    b.Property<int>("FavoriteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("FavoriteId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FacilityId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("FavoriteId");
+
+                    b.HasIndex("FacilityId");
+
+                    b.HasIndex("UserId", "FacilityId")
+                        .IsUnique();
+
+                    b.ToTable("FavoriteFacilities");
+                });
+
             modelBuilder.Entity("SmartParking.Web.Models.Entities.GateEvent", b =>
                 {
                     b.Property<int>("GateEventId")
@@ -526,6 +593,61 @@ namespace SmartParking.Web.Migrations
                     b.HasKey("FacilityId");
 
                     b.ToTable("ParkingFacilities");
+                });
+
+            modelBuilder.Entity("SmartParking.Web.Models.Entities.ParkingPass", b =>
+                {
+                    b.Property<int>("PassId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PassId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FacilityId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PassCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("PlanName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<decimal>("PricePaid")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("ValidFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ValidTo")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("VehicleType")
+                        .HasColumnType("int");
+
+                    b.HasKey("PassId");
+
+                    b.HasIndex("FacilityId");
+
+                    b.HasIndex("PassCode")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ParkingPasses");
                 });
 
             modelBuilder.Entity("SmartParking.Web.Models.Entities.ParkingSession", b =>
@@ -929,6 +1051,48 @@ namespace SmartParking.Web.Migrations
                     b.ToTable("VehicleDetectionEvents");
                 });
 
+            modelBuilder.Entity("SmartParking.Web.Models.Entities.WaitlistEntry", b =>
+                {
+                    b.Property<int>("WaitlistId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("WaitlistId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DesiredEnd")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DesiredStart")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FacilityId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsNotified")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("NotifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("VehicleType")
+                        .HasColumnType("int");
+
+                    b.HasKey("WaitlistId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("FacilityId", "VehicleType", "IsNotified");
+
+                    b.ToTable("WaitlistEntries");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -990,6 +1154,51 @@ namespace SmartParking.Web.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SmartParking.Web.Models.Entities.FacilityReview", b =>
+                {
+                    b.HasOne("SmartParking.Web.Models.Entities.ApplicationUser", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartParking.Web.Models.Entities.ParkingFacility", "Facility")
+                        .WithMany("Reviews")
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SmartParking.Web.Models.Entities.Reservation", "Reservation")
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Facility");
+
+                    b.Navigation("Reservation");
+                });
+
+            modelBuilder.Entity("SmartParking.Web.Models.Entities.FavoriteFacility", b =>
+                {
+                    b.HasOne("SmartParking.Web.Models.Entities.ParkingFacility", "Facility")
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SmartParking.Web.Models.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Facility");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SmartParking.Web.Models.Entities.GateEvent", b =>
                 {
                     b.HasOne("SmartParking.Web.Models.Entities.ParkingFacility", "Facility")
@@ -1044,6 +1253,25 @@ namespace SmartParking.Web.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SmartParking.Web.Models.Entities.ParkingPass", b =>
+                {
+                    b.HasOne("SmartParking.Web.Models.Entities.ParkingFacility", "Facility")
+                        .WithMany("Passes")
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartParking.Web.Models.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Facility");
 
                     b.Navigation("User");
                 });
@@ -1190,6 +1418,25 @@ namespace SmartParking.Web.Migrations
                     b.Navigation("Vehicle");
                 });
 
+            modelBuilder.Entity("SmartParking.Web.Models.Entities.WaitlistEntry", b =>
+                {
+                    b.HasOne("SmartParking.Web.Models.Entities.ParkingFacility", "Facility")
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SmartParking.Web.Models.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Facility");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SmartParking.Web.Models.Entities.ApplicationUser", b =>
                 {
                     b.Navigation("AuditLogs");
@@ -1205,7 +1452,11 @@ namespace SmartParking.Web.Migrations
                 {
                     b.Navigation("GateEvents");
 
+                    b.Navigation("Passes");
+
                     b.Navigation("PricingRules");
+
+                    b.Navigation("Reviews");
 
                     b.Navigation("Zones");
                 });

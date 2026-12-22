@@ -15,36 +15,40 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="card stat-card shadow-sm bg-primary text-white">
-            <div class="card-body">
-                <div class="small opacity-75">Registered Vehicles</div>
-                <div class="fs-2 fw-bold">@Model.VehicleCount</div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="kpi-card d-flex align-items-center justify-content-between">
+            <div>
+                <div class="kpi-label">Vehicles</div>
+                <div class="kpi-value">@Model.VehicleCount</div>
             </div>
+            <div class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-car-front-fill"></i></div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card stat-card shadow-sm bg-success text-white">
-            <div class="card-body">
-                <div class="small opacity-75">Active / Upcoming Bookings</div>
-                <div class="fs-2 fw-bold">@Model.ActiveReservationsCount</div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="kpi-card d-flex align-items-center justify-content-between">
+            <div>
+                <div class="kpi-label">Active Bookings</div>
+                <div class="kpi-value">@Model.ActiveReservationsCount</div>
             </div>
+            <div class="kpi-icon bg-success-subtle text-success"><i class="bi bi-calendar2-check-fill"></i></div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card stat-card shadow-sm bg-info text-white">
-            <div class="card-body">
-                <div class="small opacity-75">Completed Trips</div>
-                <div class="fs-2 fw-bold">@Model.CompletedBookingsCount</div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="kpi-card d-flex align-items-center justify-content-between">
+            <div>
+                <div class="kpi-label">Completed Trips</div>
+                <div class="kpi-value">@Model.CompletedBookingsCount</div>
             </div>
+            <div class="kpi-icon bg-info-subtle text-info"><i class="bi bi-check-circle-fill"></i></div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card stat-card shadow-sm bg-warning text-dark">
-            <div class="card-body">
-                <div class="small opacity-75">Unread Notifications</div>
-                <div class="fs-2 fw-bold">@Model.UnreadNotificationsCount</div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="kpi-card d-flex align-items-center justify-content-between">
+            <div>
+                <div class="kpi-label">Notifications</div>
+                <div class="kpi-value">@Model.UnreadNotificationsCount</div>
             </div>
+            <div class="kpi-icon bg-warning-subtle text-warning"><i class="bi bi-bell-fill"></i></div>
         </div>
     </div>
 </div>

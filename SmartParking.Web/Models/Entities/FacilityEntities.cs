@@ -36,6 +36,8 @@ public class ParkingFacility
     public ICollection<ParkingZone> Zones { get; set; } = new List<ParkingZone>();
     public ICollection<PricingRule> PricingRules { get; set; } = new List<PricingRule>();
     public ICollection<GateEvent> GateEvents { get; set; } = new List<GateEvent>();
+    public ICollection<FacilityReview> Reviews { get; set; } = new List<FacilityReview>();
+    public ICollection<ParkingPass> Passes { get; set; } = new List<ParkingPass>();
 }
 
 public class ParkingZone

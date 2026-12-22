@@ -1,0 +1,146 @@
+@model SmartParking.Web.Controllers.ProfileViewModel
+@{
+    ViewData["Title"] = "My Profile & Favorites";
+    var favIds = Model.Favorites.Select(f => f.FacilityId).ToHashSet();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">My Profile &amp; Preferences</h2>
+        <p class="text-muted small mb-0">@Model.Email &bull; <span class="badge bg-primary-subtle text-primary">@Model.Role</span> &bull; Member since @Model.MemberSince.ToString("MMM yyyy")</p>
+    </div>
+    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
+</div>
+
+<div class="row g-4">
+    <!-- Left: Profile Details & Password -->
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        <div class="card">
+            <div class="card-header bg-white fw-bold"><i class="bi bi-person-badge me-2 text-primary"></i>Personal Information</div>
+            <div class="card-body p-4">
+                <form asp-action="UpdateProfile" method="post">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Full Name</label>
+                        <input type="text" name="fullName" value="@Model.FullName" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Email</label>
+                        <input type="email" value="@Model.Email" class="form-control" disabled />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Phone Number</label>
+                        <input type="text" name="phoneNumber" value="@Model.PhoneNumber" class="form-control" placeholder="03XX-XXXXXXX" />
+                    </div>
+                    <button type="submit" class="btn btn-primary fw-semibold">Save Changes</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white fw-bold"><i class="bi bi-shield-lock me-2 text-primary"></i>Change Password</div>
+            <div class="card-body p-4">
+                <form asp-action="ChangePassword" method="post">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Current Password</label>
+                        <input type="password" name="currentPassword" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">New Password</label>
+                        <input type="password" name="newPassword" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Confirm New Password</label>
+                        <input type="password" name="confirmPassword" class="form-control" required />
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary fw-semibold">Update Password</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Saved Favorite Facilities & Waitlist -->
+    <div class="col-lg-7 d-flex flex-column gap-4">
+        <div class="card">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-heart-fill text-danger me-2"></i>Saved Favorite Facilities (@Model.Favorites.Count)</span>
+            </div>
+            <div class="card-body p-4">
+                @if (!Model.Favorites.Any())
+                {
+                    <p class="text-muted small mb-3">You haven't bookmarked any Abbottabad parking lots yet. Pick one below for 1-click access:</p>
+                }
+                else
+                {
+                    <div class="list-group mb-3">
+                        @foreach (var fav in Model.Favorites)
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <div>
+                                    <div class="fw-bold">@fav.Facility?.Name</div>
+                                    <small class="text-muted">@fav.Facility?.Address &bull; @fav.Facility?.OperatingHours</small>
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <a asp-controller="Reservations" asp-action="Search" asp-route-facilityId="@fav.FacilityId" class="btn btn-xs btn-primary">Book Now</a>
+                                    <form asp-action="ToggleFavorite" method="post">
+                                        <input type="hidden" name="facilityId" value="@fav.FacilityId" />
+                                        <button type="submit" class="btn btn-xs btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <form asp-action="ToggleFavorite" method="post" class="d-flex gap-2">
+                    <select name="facilityId" class="form-select form-select-sm">
+                        @foreach (var f in Model.AllFacilities.Where(x => !favIds.Contains(x.FacilityId)))
+                        {
+                            <option value="@f.FacilityId">@f.Name (@f.Address)</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-heart me-1"></i>Add Favorite</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white fw-bold"><i class="bi bi-hourglass-split text-warning me-2"></i>My Waitlist Alerts (@Model.WaitlistEntries.Count)</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead>
+                        <tr><th>Facility</th><th>Vehicle</th><th>Desired Slot</th><th>Status</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.WaitlistEntries.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-3 small">No active waitlist alerts.</td></tr>
+                        }
+                        @foreach (var w in Model.WaitlistEntries)
+                        {
+                            <tr class="small">
+                                <td class="fw-semibold">@w.Facility?.Name</td>
+                                <td>@w.VehicleType</td>
+                                <td>@w.DesiredStart.ToString("MMM dd HH:mm") &ndash; @w.DesiredEnd.ToString("HH:mm")</td>
+                                <td>
+                                    @if (w.IsNotified)
+                                    {
+                                        <span class="badge bg-success">Spot Opened!</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Waiting</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <form asp-action="RemoveWaitlist" asp-route-id="@w.WaitlistId" method="post">
+                                        <button type="submit" class="btn btn-xs btn-outline-secondary">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

@@ -27,6 +27,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<VehicleDetectionEvent> VehicleDetectionEvents => Set<VehicleDetectionEvent>();
     public DbSet<GateEvent> GateEvents => Set<GateEvent>();
+    public DbSet<ParkingPass> ParkingPasses => Set<ParkingPass>();
+    public DbSet<FacilityReview> FacilityReviews => Set<FacilityReview>();
+    public DbSet<FavoriteFacility> FavoriteFacilities => Set<FavoriteFacility>();
+    public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -212,6 +216,68 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .WithMany()
                 .HasForeignKey(g => g.ReservationId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ParkingPass
+        builder.Entity<ParkingPass>(e =>
+        {
+            e.HasIndex(p => p.PassCode).IsUnique();
+            e.HasOne(p => p.User)
+                .WithMany()
+                .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(p => p.Facility)
+                .WithMany(f => f.Passes)
+                .HasForeignKey(p => p.FacilityId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // FacilityReview
+        builder.Entity<FacilityReview>(e =>
+        {
+            e.HasOne(r => r.Facility)
+                .WithMany(f => f.Reviews)
+                .HasForeignKey(r => r.FacilityId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(r => r.Customer)
+                .WithMany()
+                .HasForeignKey(r => r.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(r => r.Reservation)
+                .WithMany()
+                .HasForeignKey(r => r.ReservationId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // FavoriteFacility
+        builder.Entity<FavoriteFacility>(e =>
+        {
+            e.HasIndex(f => new { f.UserId, f.FacilityId }).IsUnique();
+            e.HasOne(f => f.User)
+                .WithMany()
+                .HasForeignKey(f => f.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Facility)
+                .WithMany()
+                .HasForeignKey(f => f.FacilityId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // WaitlistEntry
+        builder.Entity<WaitlistEntry>(e =>
+        {
+            e.HasIndex(w => new { w.FacilityId, w.VehicleType, w.IsNotified });
+            e.HasOne(w => w.User)
+                .WithMany()
+                .HasForeignKey(w => w.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(w => w.Facility)
+                .WithMany()
+                .HasForeignKey(w => w.FacilityId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

@@ -44,7 +44,7 @@ builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 // Strategy Pattern Registrations (Polymorphism)
 builder.Services.AddScoped<IAllocationStrategy, ManualAllocationStrategy>();
 builder.Services.AddScoped<IAllocationStrategy, AutomaticAllocationStrategy>();
-builder.Services.AddScoped<IPricingStrategy, StandardHourlyPricingStrategy>();
+builder.Services.AddScoped<IPricingStrategy, PeakHourPricingStrategy>();
 
 // Application Services (Abstraction & DI)
 builder.Services.AddScoped<IAuditService, AuditService>();
@@ -56,6 +56,7 @@ builder.Services.AddScoped<IParkingSessionService, ParkingSessionService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IGateControlService, GateControlService>();
 builder.Services.AddScoped<IAnprService, AnprService>();
+builder.Services.AddScoped<IPdfInvoiceService, PdfInvoiceService>();
 builder.Services.AddHostedService<ReservationExpiryBackgroundService>();
 
 builder.Services.AddSignalR();

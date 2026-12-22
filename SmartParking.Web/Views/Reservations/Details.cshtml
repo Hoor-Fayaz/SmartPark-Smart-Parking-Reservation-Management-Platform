@@ -36,16 +36,138 @@
                     }
                 </dl>
 
-                @if (Model.Status == ReservationStatus.Confirmed || Model.Status == ReservationStatus.Pending)
+                @if (Model.Status == ReservationStatus.Confirmed || Model.Status == ReservationStatus.CheckedIn)
                 {
                     <hr />
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <span class="small fw-semibold text-muted"><i class="bi bi-clock-history me-1 text-primary"></i>Need more time?</span>
+                        <div class="d-flex gap-1">
+                            @foreach (var hrs in new[] { 1, 2, 3 })
+                            {
+                                <form asp-action="Extend" asp-route-id="@Model.ReservationId" method="post" class="d-inline">
+                                    <input type="hidden" name="extraHours" value="@hrs" />
+                                    <button type="submit" class="btn btn-xs btn-outline-primary">+@hrs hr</button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @if (Model.Status == ReservationStatus.Confirmed || Model.Status == ReservationStatus.Pending)
+                {
                     <form asp-action="Cancel" asp-route-id="@Model.ReservationId" method="post" class="d-flex gap-2" onsubmit="return confirm('Cancel this reservation?');">
                         <input type="text" name="reason" class="form-control form-control-sm" placeholder="Optional cancellation reason..." />
-                        <button type="submit" class="btn btn-sm btn-danger">Cancel Booking</button>
+                        <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Cancel Booking</button>
                     </form>
                 }
             </div>
         </div>
+
+        @if (Model.Status == ReservationStatus.Confirmed || Model.Status == ReservationStatus.CheckedIn)
+        {
+            var paidPayments = Model.Payments.Where(p => p.PaymentStatus == PaymentStatus.Paid).ToList();
+            var paidSum = paidPayments.Sum(p => p.Amount);
+            var isPaidOnline = paidSum >= Model.EstimatedAmount && paidSum > 0;
+
+            if (isPaidOnline)
+            {
+                var latestInv = paidPayments.OrderByDescending(p => p.PaidAt).FirstOrDefault()?.Invoice;
+                <div class="alert alert-success border-0 shadow-sm d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <i class="bi bi-patch-check-fill me-2 fs-5"></i>
+                        <strong>Paid Online (PKR @paidSum.ToString("N2"))</strong> &mdash; No exit payment needed unless overtime applies.
+                    </div>
+                    @if (latestInv != null)
+                    {
+                        <a asp-controller="Invoices" asp-action="Details" asp-route-id="@latestInv.InvoiceId" class="btn btn-sm btn-success">
+                            <i class="bi bi-receipt me-1"></i>View Invoice
+                        </a>
+                    }
+                </div>
+            }
+            else if (User.IsInRole(AppRoles.Customer) || User.IsInRole(AppRoles.SuperAdmin))
+            {
+                <div class="card shadow-sm border-0 mb-4 border-start border-4 border-success">
+                    <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-credit-card-2-front-fill text-success me-2"></i>Pay Online</span>
+                        <span class="badge bg-success fs-6">PKR @Model.EstimatedAmount.ToString("N2")</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="small text-muted mb-3">Pre-pay your reservation online to speed up gate exit. Any overtime beyond your booked slot is settled at exit.</p>
+                        <form asp-action="Pay" asp-route-id="@Model.ReservationId" method="post" class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Payment Method</label>
+                                <select name="method" id="custPayMethod" class="form-select form-select-sm" onchange="updatePayPlaceholder()">
+                                    <option value="@PaymentMethod.Card">Credit / Debit Card (Visa / MasterCard)</option>
+                                    <option value="@PaymentMethod.MobileWallet">Mobile Wallet (JazzCash / EasyPaisa)</option>
+                                    <option value="@PaymentMethod.OnlineSimulated">Online Bank Transfer (Raast / IBFT)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold" id="custPayLabel">Card Number</label>
+                                <input type="text" name="accountDetail" id="custPayInput" class="form-control form-control-sm" placeholder="4242-XXXX-XXXX-4242" required />
+                            </div>
+                            <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <details class="small text-muted">
+                                    <summary style="cursor:pointer;">Test Options</summary>
+                                    <div class="form-check mt-1">
+                                        <input class="form-check-input" type="checkbox" name="simulateFailure" value="true" id="custSimFail" />
+                                        <label class="form-check-label" for="custSimFail">Simulate payment decline</label>
+                                    </div>
+                                </details>
+                                <button type="submit" class="btn btn-success fw-semibold px-4">
+                                    <i class="bi bi-lock-fill me-1"></i>Pay PKR @Model.EstimatedAmount.ToString("N2")
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <script>
+                    function updatePayPlaceholder() {
+                        const m = document.getElementById('custPayMethod').value;
+                        const lbl = document.getElementById('custPayLabel');
+                        const inp = document.getElementById('custPayInput');
+                        if (m === 'MobileWallet') {
+                            lbl.textContent = 'Mobile Wallet Number (JazzCash / EasyPaisa)';
+                            inp.placeholder = '03XX-XXXXXXX';
+                        } else if (m === 'OnlineSimulated') {
+                            lbl.textContent = 'Bank / Raast Account ID';
+                            inp.placeholder = 'PK00-BANK-XXXX';
+                        } else {
+                            lbl.textContent = 'Card Number (Simulated)';
+                            inp.placeholder = '4242-XXXX-XXXX-4242';
+                        }
+                    }
+                </script>
+            }
+        }
+
+        @if (Model.Status == ReservationStatus.Completed && (User.IsInRole(AppRoles.Customer) || User.IsInRole(AppRoles.SuperAdmin)))
+        {
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white fw-bold"><i class="bi bi-star-fill text-warning me-2"></i>Rate Your Parking Experience</div>
+                <div class="card-body">
+                    <form asp-action="SubmitReview" method="post" class="row g-2">
+                        <input type="hidden" name="reservationId" value="@Model.ReservationId" />
+                        <div class="col-md-4">
+                            <select name="rating" class="form-select form-select-sm">
+                                <option value="5">★★★★★ (5 - Excellent)</option>
+                                <option value="4">★★★★☆ (4 - Good)</option>
+                                <option value="3">★★★☆☆ (3 - Average)</option>
+                                <option value="2">★★☆☆☆ (2 - Fair)</option>
+                                <option value="1">★☆☆☆☆ (1 - Poor)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <input type="text" name="comment" class="form-control form-control-sm" placeholder="Share a quick review (optional)..." />
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button type="submit" class="btn btn-sm btn-primary">Submit</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
 
         @if (Model.ParkingSession != null)
         {

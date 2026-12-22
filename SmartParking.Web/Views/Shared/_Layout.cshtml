@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Smart Parking</title>
+    <title>@ViewData["Title"] — SmartPark</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -12,74 +12,64 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="d-flex flex-column min-vh-100">
-    <header>
-        <nav class="navbar navbar-expand-lg navbar-dark sp-navbar shadow-sm py-2">
+    <header class="sticky-top">
+        <nav class="navbar navbar-expand-lg sp-navbar py-2">
             <div class="container">
                 <a class="navbar-brand fw-bold d-flex align-items-center gap-2" asp-controller="Home" asp-action="Index">
-                    <span class="badge bg-info text-dark rounded-circle p-2"><i class="bi bi-p-square-fill"></i></span>
-                    <span>Smart Parking</span>
+                    <span class="sp-brand-mark">P</span>
+                    <span>SmartPark</span>
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="mainNav">
-                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-1">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-1 ms-lg-3">
                         <li class="nav-item">
                             <a class="nav-link" asp-controller="Map" asp-action="Index">
-                                <i class="bi bi-geo-alt-fill me-1 text-info"></i>Live Map
+                                <i class="bi bi-geo-alt me-1 text-primary"></i>Explore Map
                             </a>
                         </li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Dashboard" asp-action="Index">
-                                    <i class="bi bi-speedometer2 me-1"></i>Dashboard
-                                </a>
+                                <a class="nav-link" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
                             </li>
                             @if (User.IsInRole(AppRoles.Customer) || User.IsInRole(AppRoles.SuperAdmin))
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link" asp-controller="Reservations" asp-action="Search">
-                                        <i class="bi bi-calendar2-plus me-1"></i>Book
-                                    </a>
+                                    <a class="nav-link" asp-controller="Reservations" asp-action="Search">Reserve</a>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link" asp-controller="Vehicles" asp-action="Index">
-                                        <i class="bi bi-car-front-fill me-1"></i>Vehicles
-                                    </a>
+                                    <a class="nav-link" asp-controller="Vehicles" asp-action="Index">Vehicles</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-controller="Passes" asp-action="Index">Passes</a>
                                 </li>
                             }
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Reservations" asp-action="Index">
-                                    <i class="bi bi-bookmark-check me-1"></i>Bookings
-                                </a>
+                                <a class="nav-link" asp-controller="Reservations" asp-action="Index">Bookings</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Invoices" asp-action="Index">
-                                    <i class="bi bi-receipt me-1"></i>Invoices
-                                </a>
+                                <a class="nav-link" asp-controller="Invoices" asp-action="Index">Invoices</a>
                             </li>
                             @if (User.IsInRole(AppRoles.Operator) || User.IsInRole(AppRoles.Manager) || User.IsInRole(AppRoles.SuperAdmin))
                             {
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                        <i class="bi bi-camera-video me-1"></i>Operations
-                                    </a>
-                                    <ul class="dropdown-menu shadow border-0">
+                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Operations</a>
+                                    <ul class="dropdown-menu shadow-sm">
                                         <li><a class="dropdown-item" asp-controller="Operator" asp-action="Index"><i class="bi bi-door-open me-2 text-primary"></i>Gate Check-In / Out</a></li>
-                                        <li><a class="dropdown-item" asp-controller="Anpr" asp-action="Index"><i class="bi bi-qr-code-scan me-2 text-success"></i>AI ANPR Video Studio</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Operator" asp-action="Heatmap"><i class="bi bi-grid-3x3-gap me-2 text-info"></i>Live Lot Heatmap</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Anpr" asp-action="Index"><i class="bi bi-camera-video me-2 text-success"></i>ANPR Video Studio</a></li>
                                     </ul>
                                 </li>
                             }
                             @if (User.IsInRole(AppRoles.Manager) || User.IsInRole(AppRoles.SuperAdmin))
                             {
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                        <i class="bi bi-building-gear me-1"></i>Management
-                                    </a>
-                                    <ul class="dropdown-menu shadow border-0">
+                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Management</a>
+                                    <ul class="dropdown-menu shadow-sm">
                                         <li><a class="dropdown-item" asp-controller="Dashboard" asp-action="Manager"><i class="bi bi-graph-up me-2 text-primary"></i>Analytics &amp; Reports</a></li>
-                                        <li><a class="dropdown-item" asp-controller="Facilities" asp-action="Index"><i class="bi bi-buildings me-2 text-primary"></i>Facilities &amp; Spaces</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Facilities" asp-action="Index"><i class="bi bi-buildings me-2 text-primary"></i>Facilities &amp; Pricing</a></li>
                                         <li><a class="dropdown-item" asp-controller="Facilities" asp-action="Discounts"><i class="bi bi-tags me-2 text-success"></i>Discount Codes</a></li>
                                     </ul>
                                 </li>
@@ -87,48 +77,52 @@
                             @if (User.IsInRole(AppRoles.SuperAdmin))
                             {
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                        <i class="bi bi-shield-lock me-1"></i>Admin
-                                    </a>
-                                    <ul class="dropdown-menu shadow border-0">
+                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Admin</a>
+                                    <ul class="dropdown-menu shadow-sm">
                                         <li><a class="dropdown-item" asp-controller="Admin" asp-action="Users"><i class="bi bi-people me-2 text-primary"></i>Users &amp; Roles</a></li>
-                                        <li><a class="dropdown-item" asp-controller="Admin" asp-action="AuditLogs"><i class="bi bi-journal-text me-2 text-dark"></i>Audit Logs</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Admin" asp-action="AuditLogs"><i class="bi bi-journal-text me-2 text-secondary"></i>Audit Logs</a></li>
                                     </ul>
                                 </li>
                             }
                         }
                     </ul>
-                    <ul class="navbar-nav ms-auto align-items-center gap-2">
-                        <li class="nav-item">
-                            <button type="button" id="themeToggleBtn" class="btn btn-outline-light btn-sm rounded-circle" title="Toggle Dark/Light Theme" onclick="toggleTheme()">
-                                <i class="bi bi-moon-stars-fill" id="themeIcon"></i>
-                            </button>
-                        </li>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" id="themeToggleBtn" class="btn btn-light btn-sm rounded-circle border" title="Toggle Dark/Light Theme" onclick="toggleTheme()" style="width:34px;height:34px;">
+                            <i class="bi bi-moon-stars" id="themeIcon"></i>
+                        </button>
+
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            <li class="nav-item">
-                                <span class="badge bg-white text-primary px-3 py-2 rounded-pill shadow-sm">
-                                    <i class="bi bi-person-circle me-1"></i>@User.Identity.Name
-                                </span>
-                            </li>
-                            <li class="nav-item">
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-outline-light btn-sm rounded-pill px-3">
-                                        <i class="bi bi-box-arrow-right me-1"></i>Logout
-                                    </button>
-                                </form>
-                            </li>
+                            var nameText = User.Identity.Name ?? "User";
+                            var shortName = nameText.Contains('@') ? nameText.Split('@')[0] : nameText;
+                            var initial = shortName.Length > 0 ? shortName[0].ToString().ToUpperInvariant() : "U";
+
+                            <div class="dropdown">
+                                <button class="sp-avatar-btn dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                    <span class="sp-avatar-circle">@initial</span>
+                                    <span>@shortName</span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                    <li class="px-3 py-2 small text-muted border-bottom">@nameText</li>
+                                    <li><a class="dropdown-item" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-speedometer2 me-2"></i>My Dashboard</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Profile" asp-action="Index"><i class="bi bi-person-gear me-2"></i>Profile &amp; Favorites</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Invoices" asp-action="Index"><i class="bi bi-receipt me-2"></i>Invoices</a></li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
                         }
                         else
                         {
-                            <li class="nav-item">
-                                <a class="btn btn-outline-light btn-sm rounded-pill px-3" asp-controller="Account" asp-action="Login">Login</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="btn btn-light btn-sm text-primary fw-bold rounded-pill px-3" asp-controller="Account" asp-action="Register">Register</a>
-                            </li>
+                            <a class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" asp-controller="Account" asp-action="Login">Sign In</a>
+                            <a class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold" asp-controller="Account" asp-action="Register">Get Started</a>
                         }
-                    </ul>
+                    </div>
                 </div>
             </div>
         </nav>
@@ -137,7 +131,7 @@
     <main class="container my-4 flex-grow-1">
         @if (TempData["Success"] != null)
         {
-            <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 d-flex align-items-center" role="alert">
+            <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 d-flex align-items-center mb-4" role="alert">
                 <i class="bi bi-check-circle-fill me-2 fs-5"></i>
                 <div>@TempData["Success"]</div>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -145,7 +139,7 @@
         }
         @if (TempData["Error"] != null)
         {
-            <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 d-flex align-items-center" role="alert">
+            <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 d-flex align-items-center mb-4" role="alert">
                 <i class="bi bi-exclamation-octagon-fill me-2 fs-5"></i>
                 <div>@TempData["Error"]</div>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -155,10 +149,18 @@
         @RenderBody()
     </main>
 
-    <footer class="bg-white border-top py-3 mt-auto text-muted small">
-        <div class="container d-flex justify-content-between flex-wrap gap-2">
-            <span><i class="bi bi-p-circle-fill text-primary me-1"></i>&copy; @DateTime.Now.Year Smart Parking Reservation &amp; Billing System</span>
-            <span>COMSATS University Islamabad, Abbottabad Campus &mdash; Advanced Programming</span>
+    <footer class="bg-white border-top py-4 mt-auto text-muted small">
+        <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="sp-brand-mark" style="width:24px;height:24px;font-size:0.75rem;border-radius:6px;">P</span>
+                <span class="fw-semibold text-dark">SmartPark</span>
+                <span>&copy; @DateTime.Now.Year</span>
+            </div>
+            <div class="d-flex gap-3">
+                <a asp-controller="Map" asp-action="Index" class="text-muted text-decoration-none">Live Map</a>
+                <a asp-controller="Reservations" asp-action="Search" class="text-muted text-decoration-none">Reserve</a>
+                <a asp-controller="Account" asp-action="Login" class="text-muted text-decoration-none">Sign In</a>
+            </div>
         </div>
     </footer>
 
@@ -172,7 +174,7 @@
             const saved = localStorage.getItem('sp-theme') || 'light';
             document.documentElement.setAttribute('data-theme', saved);
             const icon = document.getElementById('themeIcon');
-            if (icon) icon.className = saved === 'dark' ? 'bi bi-sun-fill text-warning' : 'bi bi-moon-stars-fill';
+            if (icon) icon.className = saved === 'dark' ? 'bi bi-sun-fill text-warning' : 'bi bi-moon-stars';
         })();
 
         function toggleTheme() {
@@ -181,7 +183,7 @@
             document.documentElement.setAttribute('data-theme', next);
             localStorage.setItem('sp-theme', next);
             const icon = document.getElementById('themeIcon');
-            if (icon) icon.className = next === 'dark' ? 'bi bi-sun-fill text-warning' : 'bi bi-moon-stars-fill';
+            if (icon) icon.className = next === 'dark' ? 'bi bi-sun-fill text-warning' : 'bi bi-moon-stars';
         }
 
         function showLiveToast(title, message, badgeClass = 'bg-primary') {

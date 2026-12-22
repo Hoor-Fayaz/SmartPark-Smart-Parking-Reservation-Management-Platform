@@ -212,12 +212,59 @@ public class ParkingSessionService : IParkingSessionService
             var billing = await _billingService.CalculateFeeAsync(
                 facilityId, vehicleType, session.EntryTime, exitTime, appliedDiscountCode);
 
-            var (payment, invoice) = await _billingService.ProcessSimulatedPaymentAsync(
-                session.ReservationId,
-                session.SessionId,
-                billing,
-                paymentMethod,
-                simulatePaymentFailure);
+            // Check if customer already pre-paid online for this reservation
+            List<Payment> existingPaid = new();
+            if (session.ReservationId.HasValue)
+            {
+                existingPaid = await _context.Payments
+                    .Include(p => p.Invoice)
+                    .Where(p => p.ReservationId == session.ReservationId.Value && p.PaymentStatus == PaymentStatus.Paid)
+                    .OrderByDescending(p => p.PaidAt)
+                    .ToListAsync();
+            }
+
+            decimal alreadyPaidTotal = existingPaid.Sum(p => p.Amount);
+            Payment payment;
+            Invoice invoice;
+
+            if (alreadyPaidTotal >= billing.TotalAmount && existingPaid.Count > 0 && existingPaid[0].Invoice != null)
+            {
+                // Fully pre-paid by customer — avoid double-charging!
+                payment = existingPaid[0];
+                if (payment.SessionId == null)
+                {
+                    payment.SessionId = session.SessionId;
+                }
+                invoice = payment.Invoice!;
+            }
+            else if (alreadyPaidTotal > 0)
+            {
+                // Customer pre-paid partially; charge only remaining overtime balance
+                decimal remainingBalance = Math.Round(billing.TotalAmount - alreadyPaidTotal, 2, MidpointRounding.AwayFromZero);
+                var balanceCalc = new SmartParking.Web.Services.Strategies.BillingCalculationResult(
+                    billing.BillableHours,
+                    remainingBalance,
+                    0m,
+                    0m,
+                    remainingBalance,
+                    $"Overtime balance after PKR {alreadyPaidTotal:N2} pre-payment");
+
+                (payment, invoice) = await _billingService.ProcessSimulatedPaymentAsync(
+                    session.ReservationId,
+                    session.SessionId,
+                    balanceCalc,
+                    paymentMethod,
+                    simulatePaymentFailure);
+            }
+            else
+            {
+                (payment, invoice) = await _billingService.ProcessSimulatedPaymentAsync(
+                    session.ReservationId,
+                    session.SessionId,
+                    billing,
+                    paymentMethod,
+                    simulatePaymentFailure);
+            }
 
             session.Complete(exitTime, operatorUserId);
 

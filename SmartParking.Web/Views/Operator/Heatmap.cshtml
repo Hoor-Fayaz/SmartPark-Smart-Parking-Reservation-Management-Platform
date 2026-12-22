@@ -1,0 +1,123 @@
+@model ParkingFacility?
+@{
+    ViewData["Title"] = "Live Lot Heatmap";
+    var facilities = (List<ParkingFacility>)(ViewBag.Facilities ?? new List<ParkingFacility>());
+    var selectedId = (int)(ViewBag.SelectedFacilityId ?? 0);
+    var activeSessions = (Dictionary<int, ParkingSession>)(ViewBag.ActiveSessions ?? new Dictionary<int, ParkingSession>());
+    var upcoming = (Dictionary<int, Reservation>)(ViewBag.UpcomingReservations ?? new Dictionary<int, Reservation>());
+    var now = DateTime.Now;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <div class="d-inline-flex align-items-center gap-2 small text-success fw-semibold mb-1">
+            <span class="pulse-dot"></span> Live Floor-Plan Occupancy
+        </div>
+        <h2 class="fw-bold mb-0">Live Lot &amp; Zone Heatmap</h2>
+    </div>
+    <form asp-action="Heatmap" method="get" class="d-flex gap-2 align-items-center">
+        <select name="facilityId" class="form-select form-select-sm" onchange="this.form.submit()">
+            @foreach (var f in facilities)
+            {
+                <option value="@f.FacilityId" selected="@(f.FacilityId == selectedId)">@f.Name</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-clockwise"></i></button>
+    </form>
+</div>
+
+<!-- Legend -->
+<div class="d-flex flex-wrap gap-3 mb-4 small">
+    <span class="d-inline-flex align-items-center gap-2"><span class="rounded-circle bg-success d-inline-block" style="width:12px;height:12px;"></span> Free Now</span>
+    <span class="d-inline-flex align-items-center gap-2"><span class="rounded-circle bg-primary d-inline-block" style="width:12px;height:12px;"></span> Reserved Soon (&le;60 min)</span>
+    <span class="d-inline-flex align-items-center gap-2"><span class="rounded-circle bg-danger d-inline-block" style="width:12px;height:12px;"></span> Parked Now (Active Session)</span>
+    <span class="d-inline-flex align-items-center gap-2"><span class="rounded-circle bg-secondary d-inline-block" style="width:12px;height:12px;"></span> Maintenance / Inactive</span>
+</div>
+
+@if (Model == null)
+{
+    <div class="alert alert-light border">No parking facility found.</div>
+}
+else
+{
+    @foreach (var zone in Model.Zones.Where(z => z.IsActive))
+    {
+        <div class="card mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="fw-bold">@zone.ZoneName</span>
+                    <span class="text-muted small ms-2">@zone.Description</span>
+                </div>
+                <span class="badge bg-light text-dark border">@zone.Spaces.Count(s => s.IsActive) bays</span>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-3">
+                    @foreach (var sp in zone.Spaces.Where(s => s.IsActive).OrderBy(s => s.SpaceCode))
+                    {
+                        var inMaint = sp.SpaceStatus != SpaceStatus.Active ||
+                            sp.MaintenanceRecords.Any(m => (m.Status == MaintenanceStatus.Scheduled || m.Status == MaintenanceStatus.InProgress) && m.StartTime <= now && m.EndTime >= now);
+
+                        activeSessions.TryGetValue(sp.SpaceId, out var session);
+                        upcoming.TryGetValue(sp.SpaceId, out var res);
+
+                        string borderColor, bgTint, badgeClass, stateLabel;
+                        if (inMaint)
+                        {
+                            borderColor = "#94a3b8"; bgTint = "rgba(148,163,184,0.12)"; badgeClass = "bg-secondary"; stateLabel = "Maintenance";
+                        }
+                        else if (session != null)
+                        {
+                            borderColor = "#ef4444"; bgTint = "rgba(239,68,68,0.08)"; badgeClass = "bg-danger"; stateLabel = "Parked";
+                        }
+                        else if (res != null)
+                        {
+                            borderColor = "#2563eb"; bgTint = "rgba(37,99,235,0.08)"; badgeClass = "bg-primary"; stateLabel = "Reserved";
+                        }
+                        else
+                        {
+                            borderColor = "#10b981"; bgTint = "rgba(16,185,129,0.08)"; badgeClass = "bg-success"; stateLabel = "Free";
+                        }
+
+                        <div class="col-6 col-md-4 col-lg-3">
+                            <div class="p-3 rounded-3 h-100 d-flex flex-column justify-content-between" style="border: 2px solid @borderColor; background: @bgTint;">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <div>
+                                        <div class="fw-bold fs-5">@sp.SpaceCode</div>
+                                        <span class="small text-muted">@sp.VehicleType</span>
+                                    </div>
+                                    <span class="badge @badgeClass">@stateLabel</span>
+                                </div>
+
+                                @if (session != null)
+                                {
+                                    <div class="small mt-2 pt-2 border-top">
+                                        <div><strong>@session.Vehicle?.RegistrationNumber</strong></div>
+                                        <div class="text-muted">In: @session.EntryTime.ToString("HH:mm")</div>
+                                        <a asp-action="CheckOut" asp-route-sessionId="@session.SessionId" class="btn btn-xs btn-warning mt-2 w-100 fw-semibold">Check Out</a>
+                                    </div>
+                                }
+                                else if (res != null)
+                                {
+                                    <div class="small mt-2 pt-2 border-top">
+                                        <div><code>@res.BookingReference</code></div>
+                                        <div class="text-muted">@res.Vehicle?.RegistrationNumber &bull; @res.StartTime.ToString("HH:mm")</div>
+                                        <form asp-action="CheckIn" method="post" class="mt-2">
+                                            <input type="hidden" name="reservationId" value="@res.ReservationId" />
+                                            <button type="submit" class="btn btn-xs btn-primary w-100">Check In</button>
+                                        </form>
+                                    </div>
+                                }
+                                else if (!inMaint)
+                                {
+                                    <div class="small text-success mt-2 pt-2 border-top">
+                                        <i class="bi bi-check-circle me-1"></i>Ready for entry
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+}

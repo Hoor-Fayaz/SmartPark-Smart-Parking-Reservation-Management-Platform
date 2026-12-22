@@ -66,6 +66,8 @@ public class CheckOutViewModel
     public decimal DiscountAmount { get; set; }
     public decimal TaxAmount { get; set; }
     public decimal TotalAmount { get; set; }
+    public decimal AlreadyPaidAmount { get; set; }
+    public decimal BalanceDue { get; set; }
     public string BreakdownSummary { get; set; } = string.Empty;
 
     [Display(Name = "Payment Method")]

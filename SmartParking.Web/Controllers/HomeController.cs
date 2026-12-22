@@ -21,6 +21,7 @@ public class HomeController : Controller
             .AsNoTracking()
             .Include(f => f.Zones).ThenInclude(z => z.Spaces)
             .Include(f => f.PricingRules)
+            .Include(f => f.Reviews)
             .Where(f => f.IsActive)
             .ToListAsync();
 

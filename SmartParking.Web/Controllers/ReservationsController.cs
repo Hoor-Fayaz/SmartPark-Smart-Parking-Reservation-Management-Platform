@@ -195,6 +195,126 @@ public class ReservationsController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    [HttpPost]
+    [Authorize(Roles = $"{AppRoles.Customer},{AppRoles.SuperAdmin}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Pay(
+        int id,
+        PaymentMethod method,
+        string? accountDetail,
+        bool simulateFailure = false)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        try
+        {
+            var (_, invoice) = await _billingService.PayReservationByCustomerAsync(
+                id, user.Id, user.FullName, method, accountDetail, simulateFailure);
+
+            TempData["Success"] = $"Payment successful! Invoice {invoice.InvoiceNumber} (PKR {invoice.Total:N2}) has been issued.";
+            return RedirectToAction("Details", "Invoices", new { id = invoice.InvoiceId });
+        }
+        catch (Exception ex) when (ex is ParkingDomainException or UnauthorizedAccessException)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Extend(int id, int extraHours)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        var isManagerOrAdmin = User.IsInRole(AppRoles.Manager) || User.IsInRole(AppRoles.SuperAdmin);
+        try
+        {
+            var updated = await _reservationService.ExtendReservationAsync(id, extraHours, user.Id, user.FullName, isManagerOrAdmin);
+            TempData["Success"] = $"Reservation extended by +{extraHours} hr(s) until {updated.EndTime:g}.";
+        }
+        catch (Exception ex) when (ex is ParkingDomainException or UnauthorizedAccessException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [Authorize(Roles = $"{AppRoles.Customer},{AppRoles.SuperAdmin}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SubmitReview(int reservationId, int rating, string? comment)
+    {
+        var userId = _userManager.GetUserId(User)!;
+        var reservation = await _context.Reservations
+            .Include(r => r.Space).ThenInclude(s => s!.Zone)
+            .FirstOrDefaultAsync(r => r.ReservationId == reservationId && r.CustomerId == userId);
+
+        if (reservation == null || reservation.Status != ReservationStatus.Completed)
+        {
+            TempData["Error"] = "You can only review a completed reservation.";
+            return RedirectToAction(nameof(Details), new { id = reservationId });
+        }
+
+        if (await _context.FacilityReviews.AnyAsync(r => r.ReservationId == reservationId))
+        {
+            TempData["Error"] = "You have already submitted a review for this visit.";
+            return RedirectToAction(nameof(Details), new { id = reservationId });
+        }
+
+        var facilityId = reservation.Space?.Zone?.FacilityId ?? 0;
+        if (facilityId > 0)
+        {
+            _context.FacilityReviews.Add(new FacilityReview
+            {
+                FacilityId = facilityId,
+                CustomerId = userId,
+                ReservationId = reservationId,
+                Rating = Math.Clamp(rating, 1, 5),
+                Comment = comment?.Trim(),
+                CreatedAt = DateTime.Now
+            });
+            await _context.SaveChangesAsync();
+            TempData["Success"] = "Thank you for rating this parking facility!";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = reservationId });
+    }
+
+    [HttpPost]
+    [Authorize(Roles = $"{AppRoles.Customer},{AppRoles.SuperAdmin}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> JoinWaitlist(int facilityId, int vehicleId, DateTime startTime, DateTime endTime)
+    {
+        var userId = _userManager.GetUserId(User)!;
+        var vehicle = await _context.Vehicles.AsNoTracking()
+            .FirstOrDefaultAsync(v => v.VehicleId == vehicleId && v.OwnerUserId == userId && v.IsActive);
+
+        if (vehicle == null || endTime <= startTime)
+        {
+            TempData["Error"] = "Please select a valid vehicle and time slot to join the waitlist.";
+            return RedirectToAction(nameof(Search), new { facilityId });
+        }
+
+        _context.WaitlistEntries.Add(new WaitlistEntry
+        {
+            UserId = userId,
+            FacilityId = facilityId,
+            VehicleType = vehicle.VehicleType,
+            DesiredStart = startTime,
+            DesiredEnd = endTime,
+            IsNotified = false,
+            CreatedAt = DateTime.Now
+        });
+        await _context.SaveChangesAsync();
+
+        TempData["Success"] = "You're on the waitlist! We will notify you instantly if a compatible bay opens up for that slot.";
+        return RedirectToAction("Index", "Profile");
+    }
+
     private async Task PopulateSearchLookupsAsync(ReservationSearchViewModel model)
     {
         var userId = _userManager.GetUserId(User)!;

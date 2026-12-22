@@ -55,7 +55,12 @@
                 <p class="small text-muted">Payment Reference: <code>@Model.Payment?.Reference</code></p>
 
                 <div class="d-flex gap-2 mt-4 no-print">
-                    <button onclick="window.print()" class="btn btn-primary">Print Invoice</button>
+                    <a asp-action="DownloadPdf" asp-route-id="@Model.InvoiceId" class="btn btn-primary">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF
+                    </a>
+                    <button onclick="window.print()" class="btn btn-outline-primary">
+                        <i class="bi bi-printer me-1"></i>Print
+                    </button>
                     <a asp-action="Index" class="btn btn-outline-secondary">Back to Invoices</a>
                 </div>
             </div>

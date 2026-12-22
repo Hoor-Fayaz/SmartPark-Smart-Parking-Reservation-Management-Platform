@@ -5,8 +5,8 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
-        <h2 class="fw-bold mb-0"><i class="bi bi-calendar2-check text-primary me-2"></i>Search Availability &amp; Reserve</h2>
-        <p class="text-muted small mb-0">Half-open interval validation guarantees conflict-free parking slots.</p>
+        <h2 class="fw-bold mb-0">Reserve a Parking Space</h2>
+        <p class="text-muted small mb-0">Select your location, vehicle, and preferred time window.</p>
     </div>
     <a asp-controller="Map" asp-action="Index" class="btn btn-outline-primary btn-sm">
         <i class="bi bi-geo-alt-fill me-1"></i>Pick Facility on Live Map
@@ -80,8 +80,20 @@
         <div class="card-body p-4">
             @if (!Model.AvailableSpaces.Any())
             {
-                <div class="alert alert-warning mb-0">
-                    No compatible parking spaces are available for the selected interval. Try a different time slot or facility.
+                <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-3 mb-0">
+                    <div>
+                        <i class="bi bi-exclamation-circle me-1"></i>
+                        <strong>No compatible bays available</strong> for this time window. Join the waitlist and we'll alert you the moment a spot opens!
+                    </div>
+                    <form asp-action="JoinWaitlist" method="post" class="m-0">
+                        <input type="hidden" name="facilityId" value="@Model.FacilityId" />
+                        <input type="hidden" name="vehicleId" value="@Model.VehicleId" />
+                        <input type="hidden" name="startTime" value="@Model.StartTime.ToString("yyyy-MM-ddTHH:mm")" />
+                        <input type="hidden" name="endTime" value="@Model.EndTime.ToString("yyyy-MM-ddTHH:mm")" />
+                        <button type="submit" class="btn btn-warning btn-sm fw-semibold">
+                            <i class="bi bi-bell-fill me-1"></i>Notify Me When Available
+                        </button>
+                    </form>
                 </div>
             }
             else

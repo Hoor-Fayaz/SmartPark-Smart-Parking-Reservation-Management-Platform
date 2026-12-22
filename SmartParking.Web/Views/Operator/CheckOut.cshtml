@@ -30,8 +30,25 @@
                     <div class="d-flex justify-content-between text-success"><span>Discount:</span><strong>- PKR @Model.DiscountAmount.ToString("N2")</strong></div>
                     <div class="d-flex justify-content-between"><span>Tax:</span><strong>+ PKR @Model.TaxAmount.ToString("N2")</strong></div>
                     <hr class="my-2" />
-                    <div class="d-flex justify-content-between fs-5 fw-bold text-primary">
-                        <span>Total Due:</span><span>PKR @Model.TotalAmount.ToString("N2")</span>
+                    <div class="d-flex justify-content-between">
+                        <span>Total Session Fee:</span><strong>PKR @Model.TotalAmount.ToString("N2")</strong>
+                    </div>
+                    @if (Model.AlreadyPaidAmount > 0)
+                    {
+                        <div class="d-flex justify-content-between text-success">
+                            <span><i class="bi bi-check-circle-fill me-1"></i>Already Pre-Paid Online by Customer:</span>
+                            <strong>- PKR @Model.AlreadyPaidAmount.ToString("N2")</strong>
+                        </div>
+                    }
+                    <div class="d-flex justify-content-between fs-5 fw-bold text-primary mt-1">
+                        <span>Remaining Balance Due:</span>
+                        <span>
+                            PKR @Model.BalanceDue.ToString("N2")
+                            @if (Model.BalanceDue == 0)
+                            {
+                                <span class="badge bg-success ms-1 fs-6">FULLY PRE-PAID</span>
+                            }
+                        </span>
                     </div>
                 </div>
 
@@ -48,13 +65,18 @@
                         </div>
                     </div>
 
-                    <div class="form-check mb-4">
-                        <input asp-for="SimulateFailure" class="form-check-input" />
-                        <label asp-for="SimulateFailure" class="form-check-label text-muted small"></label>
-                    </div>
+                    <details class="mb-4 small text-muted">
+                        <summary style="cursor:pointer;">Test Options</summary>
+                        <div class="form-check mt-1">
+                            <input asp-for="SimulateFailure" class="form-check-input" />
+                            <label asp-for="SimulateFailure" class="form-check-label"></label>
+                        </div>
+                    </details>
 
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-success btn-lg">Confirm Payment &amp; Release Space</button>
+                        <button type="submit" class="btn btn-success btn-lg">
+                            @(Model.BalanceDue == 0 ? "Complete Check-Out & Release Space (Pre-Paid)" : "Confirm Payment & Release Space")
+                        </button>
                         <a asp-action="Index" class="btn btn-outline-secondary btn-lg">Cancel</a>
                     </div>
                 </form>
